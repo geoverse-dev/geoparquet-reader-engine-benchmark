@@ -1,4 +1,4 @@
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import static io.tileverse.parquetry.filter.Pred.col;
 

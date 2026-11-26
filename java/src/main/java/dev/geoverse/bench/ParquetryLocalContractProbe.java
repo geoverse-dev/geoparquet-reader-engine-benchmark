@@ -1,4 +1,4 @@
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import io.tileverse.parquetry.catalog.CatalogOptions;
 import io.tileverse.parquetry.catalog.FilesetCatalog;

@@ -22,8 +22,8 @@ for object in "${objects[@]}"; do
         tmp="$(mktemp)"
         case "$engine" in
         duckdb) uv run --frozen python python/duckdb_r2_validation.py --bucket "$R2_BUCKET" --object "$object" --workload "$WORKLOAD" --limit "$LIMIT" >"$tmp" ;;
-        parquetry) java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$parquetry_cp" io.geoverse.bench.ParquetryR2Validation "$R2_BUCKET" "$object" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$LIMIT" on >"$tmp" ;;
-        parquet-java) "$PARQUET_JAVA_BIN" -cp "$parquet_java_cp" io.geoverse.bench.ParquetJavaR2Validation "$R2_BUCKET" "$object" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$LIMIT" >"$tmp" ;;
+        parquetry) java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$parquetry_cp" dev.geoverse.bench.ParquetryR2Validation "$R2_BUCKET" "$object" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$LIMIT" on >"$tmp" ;;
+        parquet-java) "$PARQUET_JAVA_BIN" -cp "$parquet_java_cp" dev.geoverse.bench.ParquetJavaR2Validation "$R2_BUCKET" "$object" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$LIMIT" >"$tmp" ;;
         esac
         uv run --frozen python scripts/collect_validation.py "$object" "$engine" "$tmp" "$raw"
         rm "$tmp"

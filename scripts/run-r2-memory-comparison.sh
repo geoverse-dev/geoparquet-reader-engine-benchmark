@@ -42,13 +42,13 @@ for spec in "raw:raw.parquet" "optimized-v1.1:optimized-v1.1.parquet" "optimized
 	grep '^duckdb-arrow,' /tmp/duck-arrow-mem.txt >>results/r2-duckdb-arrow-memory.csv
 
 	echo "=== Parquetry+cache $layout ==="
-	java --enable-preview -cp "$CP" io.geoverse.bench.ParquetryR2MemoryBench \
+	java --enable-preview -cp "$CP" dev.geoverse.bench.ParquetryR2MemoryBench \
 		"$BUCKET" "$obj" "$WORKLOAD" "$R2_ENDPOINT" "$REGION" "$layout" |
 		tee /tmp/parq-mem.txt
 	grep '^parquetry-cache,' /tmp/parq-mem.txt >>results/r2-parquetry-memory.csv
 
 	echo "=== parquet-java+S3A $layout ==="
-	"$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" io.geoverse.bench.ParquetJavaR2MemoryBench \
+	"$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" dev.geoverse.bench.ParquetJavaR2MemoryBench \
 		"$BUCKET" "$obj" "$WORKLOAD" "$R2_ENDPOINT" "$REGION" "$layout" |
 		tee /tmp/parquet-java-mem.txt
 	grep '^parquet-java-s3a,' /tmp/parquet-java-mem.txt >>results/r2-parquet-java-memory.csv

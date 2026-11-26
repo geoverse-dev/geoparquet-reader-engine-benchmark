@@ -36,7 +36,7 @@ run_case() {
 
 	java --enable-preview \
 		-cp "$CP" \
-		io.geoverse.bench.ParquetryR2TileverseCacheBench \
+		dev.geoverse.bench.ParquetryR2TileverseCacheBench \
 		"$BUCKET" "$object" "$WORKLOAD" "$ENDPOINT" "$REGION" \
 		"$mode" "$ROUNDS" | tee "$tmp"
 

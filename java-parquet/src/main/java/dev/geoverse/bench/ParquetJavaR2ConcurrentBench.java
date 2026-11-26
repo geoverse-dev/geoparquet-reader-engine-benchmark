@@ -1,4 +1,4 @@
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -65,9 +65,9 @@ for level in $LEVELS; do
 			elif [[ "$engine" == duckdb-arrow ]]; then
 				command=(uv run --frozen python python/duckdb_r2_concurrent_bench.py --bucket "$R2_BUCKET" --object "$OBJECT" --workload "$WORKLOAD" --concurrency "$level" --queries "$QUERIES" --warmup "$WARMUP" --scenario "$SCENARIO" --operation "$OPERATION" --profile "$DUCKDB_PROFILE" --materialization arrow)
 			elif [[ "$engine" == parquetry ]]; then
-				command=(java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$CP" io.geoverse.bench.ParquetryR2ConcurrentBench "$R2_BUCKET" "$OBJECT" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$level" "$QUERIES" "$WARMUP" "$SCENARIO" "$OPERATION")
+				command=(java --enable-preview --enable-native-access=ALL-UNNAMED -cp "$CP" dev.geoverse.bench.ParquetryR2ConcurrentBench "$R2_BUCKET" "$OBJECT" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$level" "$QUERIES" "$WARMUP" "$SCENARIO" "$OPERATION")
 			else
-				command=("$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" io.geoverse.bench.ParquetJavaR2ConcurrentBench "$R2_BUCKET" "$OBJECT" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$level" "$QUERIES" "$WARMUP" "$SCENARIO" "$OPERATION")
+				command=("$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" dev.geoverse.bench.ParquetJavaR2ConcurrentBench "$R2_BUCKET" "$OBJECT" "$WORKLOAD" "$R2_ENDPOINT" "$R2_REGION" "$level" "$QUERIES" "$WARMUP" "$SCENARIO" "$OPERATION")
 			fi
 			if "${command[@]}" >"$ENGINE_OUT"; then
 				break

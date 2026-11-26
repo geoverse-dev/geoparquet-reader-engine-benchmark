@@ -1,4 +1,4 @@
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import static org.apache.parquet.filter2.predicate.FilterApi.and;
 import static org.apache.parquet.filter2.predicate.FilterApi.floatColumn;

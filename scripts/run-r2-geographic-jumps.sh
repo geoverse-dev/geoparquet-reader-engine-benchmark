@@ -34,12 +34,12 @@ run_one() {
 	rm "$tmp"
 	echo "=== $layout / parquetry ==="
 	tmp=$(mktemp)
-	java --enable-preview -cp "$CP" io.geoverse.bench.ParquetryR2GeographicJumpBench "$BUCKET" "$object" "$WORKLOAD" "$ENDPOINT" "$REGION" | tee "$tmp"
+	java --enable-preview -cp "$CP" dev.geoverse.bench.ParquetryR2GeographicJumpBench "$BUCKET" "$object" "$WORKLOAD" "$ENDPOINT" "$REGION" | tee "$tmp"
 	grep -E '^[0-9]+,' "$tmp" | sed "s/^/${layout},/" >>"$POUT"
 	rm "$tmp"
 	echo "=== $layout / parquet-java (Hadoop S3A) ==="
 	tmp=$(mktemp)
-	"$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" io.geoverse.bench.ParquetJavaR2GeographicJumpBench "$BUCKET" "$object" "$WORKLOAD" "$ENDPOINT" "$REGION" | tee "$tmp"
+	"$PARQUET_JAVA_BIN" -cp "$PARQUET_JAVA_CP" dev.geoverse.bench.ParquetJavaR2GeographicJumpBench "$BUCKET" "$object" "$WORKLOAD" "$ENDPOINT" "$REGION" | tee "$tmp"
 	grep -E '^[0-9]+,' "$tmp" | sed "s/^/${layout},/" >>"$JOUT"
 	rm "$tmp"
 }

@@ -1,5 +1,5 @@
 
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import io.tileverse.parquetry.data.ReadOptions;
 import io.tileverse.parquetry.dataset.ParquetSource;

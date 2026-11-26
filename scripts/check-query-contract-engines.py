@@ -72,7 +72,7 @@ def main():
                 "--enable-preview",
                 "-cp",
                 args.parquetry_classpath,
-                "io.geoverse.bench.ParquetryLocalContractProbe",
+                "dev.geoverse.bench.ParquetryLocalContractProbe",
                 *common,
             ]
         ),
@@ -81,7 +81,7 @@ def main():
                 args.parquet_java_bin,
                 "-cp",
                 args.parquet_java_classpath,
-                "io.geoverse.bench.ParquetJavaLocalContractProbe",
+                "dev.geoverse.bench.ParquetJavaLocalContractProbe",
                 *common,
             ]
         ),

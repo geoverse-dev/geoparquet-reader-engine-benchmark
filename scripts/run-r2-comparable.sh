@@ -101,7 +101,7 @@ for spec in "raw:raw.parquet" "optimized-v1.1:optimized-v1.1.parquet" "optimized
 	echo "$PARQUETRY_CONFIG: $layout"
 	java --enable-preview --enable-native-access=ALL-UNNAMED \
 		-cp "$CP" \
-		io.geoverse.bench.ParquetryR2ComparableBench \
+		dev.geoverse.bench.ParquetryR2ComparableBench \
 		"$R2_BUCKET" "$object" "$WORKLOAD" "$WARMUPS" \
 		"$R2_ENDPOINT" "$R2_REGION" "$LIMIT" "$PARQUETRY_CACHE" "$OPERATION" |
 		awk -F, \
@@ -117,7 +117,7 @@ for spec in "raw:raw.parquet" "optimized-v1.1:optimized-v1.1.parquet" "optimized
 	echo "$PARQUET_JAVA_CONFIG: $layout"
 	"$PARQUET_JAVA_BIN" \
 		-cp "$PARQUET_JAVA_CP" \
-		io.geoverse.bench.ParquetJavaR2ComparableBench \
+		dev.geoverse.bench.ParquetJavaR2ComparableBench \
 		"$R2_BUCKET" "$object" "$WORKLOAD" "$WARMUPS" \
 		"$R2_ENDPOINT" "$R2_REGION" "$LIMIT" "$OPERATION" |
 		awk -F, \

@@ -1,4 +1,4 @@
-package io.geoverse.bench;
+package dev.geoverse.bench;
 
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.GarbageCollectorMXBean;
