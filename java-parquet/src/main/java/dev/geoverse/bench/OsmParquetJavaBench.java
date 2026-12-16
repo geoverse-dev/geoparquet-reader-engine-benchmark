@@ -1,0 +1,57 @@
+package dev.geoverse.bench;
+
+import static org.apache.parquet.filter2.predicate.FilterApi.and;
+import static org.apache.parquet.filter2.predicate.FilterApi.doubleColumn;
+import static org.apache.parquet.filter2.predicate.FilterApi.gtEq;
+import static org.apache.parquet.filter2.predicate.FilterApi.ltEq;
+
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.filter2.compat.FilterCompat;
+import org.apache.parquet.filter2.predicate.FilterPredicate;
+import org.apache.parquet.hadoop.ParquetFileReader;
+import org.apache.parquet.hadoop.ParquetReader;
+import org.apache.parquet.hadoop.api.ReadSupport;
+import org.apache.parquet.hadoop.example.GroupReadSupport;
+import org.apache.parquet.io.InputFile;
+import org.apache.parquet.io.LocalInputFile;
+import org.apache.parquet.schema.MessageType;
+import org.apache.parquet.schema.Type;
+
+/** Public HTTP/local fixture OSM benchmark using Apache parquet-java. */
+public final class OsmParquetJavaBench {
+    private static final String PREDICATE="bbox.xmin <= maxx AND bbox.xmax >= minx AND bbox.ymin <= maxy AND bbox.ymax >= miny + finite/non-inverted residual";
+    record Window(String name,double minx,double miny,double maxx,double maxy,String theme){} record Result(long rows,String ids,String content,double readMs,double validationMs,double totalMs,String projection){}
+    public static void main(String[] args)throws Exception{
+        if(args.length<5||args.length>6)throw new IllegalArgumentException("URL WORKLOAD OPERATION REPEATS WARMUPS [MAX_BYTES]");String source=args[0],operation=args[2];int repeats=Integer.parseInt(args[3]),warmups=Integer.parseInt(args[4]);long budget=args.length==6?Long.parseLong(args[5]):Long.MAX_VALUE;
+        if(!List.of("ids","geometry","tags","features","thematic").contains(operation))throw new IllegalArgumentException("unsupported operation");
+        InputFile input=source.startsWith("http")?new HttpRangeInputFile(URI.create(source),Duration.ofSeconds(60),budget):new LocalInputFile(Path.of(source).toAbsolutePath());MessageType projection=projection(input,operation);List<Window>windows=readWorkload(Path.of(args[1]));
+        for(int repetition=-warmups;repetition<repeats;repetition++)for(Window window:windows){Result result=query(input,projection,window,operation);if(repetition>=0)emit(window,repetition,operation,result);}
+    }
+    static MessageType projection(InputFile input,String operation)throws Exception{
+        MessageType full;try(ParquetFileReader reader=ParquetFileReader.open(input)){full=reader.getFileMetaData().getSchema();}
+        Set<String>wanted=new HashSet<>(List.of("osm_type","osm_id","bbox"));if(List.of("geometry","features","thematic").contains(operation))wanted.add("geometry");if(List.of("tags","features","thematic").contains(operation))wanted.add("tags");List<Type>fields=full.getFields().stream().filter(f->wanted.contains(f.getName())).toList();return new MessageType(full.getName(),fields);
+    }
+    static Result query(InputFile input,MessageType projection,Window w,String operation)throws Exception{
+        FilterPredicate predicate=and(and(ltEq(doubleColumn("bbox.xmin"),w.maxx),gtEq(doubleColumn("bbox.xmax"),w.minx)),and(ltEq(doubleColumn("bbox.ymin"),w.maxy),gtEq(doubleColumn("bbox.ymax"),w.miny)));
+        ParquetReader.Builder<Group>builder=new ParquetReader.Builder<>(input){protected ReadSupport<Group>getReadSupport(){return new GroupReadSupport();}};long started=System.nanoTime(),count=0;boolean content=!operation.equals("ids");OsmCanonical canonical=new OsmCanonical();
+        try(ParquetReader<Group>reader=builder.withFilter(FilterCompat.get(predicate)).set(ReadSupport.PARQUET_READ_SCHEMA,projection.toString()).build()){Group g;while((g=reader.read())!=null){Group bbox=group(g,"bbox");Double xmin=number(bbox,"xmin"),ymin=number(bbox,"ymin"),xmax=number(bbox,"xmax"),ymax=number(bbox,"ymax");Map<String,String>tags=map(g);if(!valid(xmin,ymin,xmax,ymax)||!theme(tags,w.theme))continue;String type=text(g,"osm_type");Long id=g.getFieldRepetitionCount("osm_id")==0?null:g.getLong("osm_id",0);byte[]geometry=g.getType().containsField("geometry")&&g.getFieldRepetitionCount("geometry")>0?g.getBinary("geometry",0).getBytes():null;canonical.add(type,id,geometry,xmin,ymin,xmax,ymax,tags,content);count++;}}
+        double readMs=(System.nanoTime()-started)/1e6;long validation=System.nanoTime();String ids=canonical.identityHash(),hash=canonical.contentHash();double validationMs=(System.nanoTime()-validation)/1e6;return new Result(count,ids,hash,readMs,validationMs,(System.nanoTime()-started)/1e6,String.join(",",projection.getFields().stream().map(Type::getName).toList()));
+    }
+    static Group group(Group g,String field){return g.getFieldRepetitionCount(field)==0?null:g.getGroup(field,0);} static Double number(Group g,String field){return g==null||g.getFieldRepetitionCount(field)==0?null:g.getDouble(field,0);} static String text(Group g,String field){return g.getFieldRepetitionCount(field)==0?null:g.getString(field,0);}
+    static Map<String,String> map(Group g){if(g.getType().containsField("tags")&&g.getFieldRepetitionCount("tags")>0){Group tags=g.getGroup("tags",0);Map<String,String>out=new LinkedHashMap<>();for(int i=0;i<tags.getFieldRepetitionCount("key_value");i++){Group pair=tags.getGroup("key_value",i);String key=pair.getString("key",0),value=pair.getFieldRepetitionCount("value")==0?null:pair.getString("value",0);if(out.put(key,value)!=null)throw new IllegalArgumentException("duplicate tag key");}return out;}return null;}
+    static boolean valid(Double a,Double b,Double c,Double d){return a!=null&&b!=null&&c!=null&&d!=null&&Double.isFinite(a)&&Double.isFinite(b)&&Double.isFinite(c)&&Double.isFinite(d)&&a<=c&&b<=d;}
+    static boolean theme(Map<String,String>tags,String theme){if(theme==null||theme.isEmpty())return true;if(tags==null)return false;return switch(theme){case"secondary_roads"->"secondary".equals(tags.get("highway"));case"primary_roads"->"primary".equals(tags.get("highway"));case"buildings"->tags.containsKey("building");case"schools"->"school".equals(tags.get("amenity"));case"hospitals"->"hospital".equals(tags.get("amenity"));case"railways"->tags.containsKey("railway");case"forests"->"forest".equals(tags.get("landuse"))||"wood".equals(tags.get("natural"));case"administrative_boundaries"->"administrative".equals(tags.get("boundary"));default->throw new IllegalArgumentException("unknown theme "+theme);};}
+    static List<Window>readWorkload(Path path)throws Exception{List<String>lines=Files.readAllLines(path);List<Window>result=new ArrayList<>();for(int i=1;i<lines.size();i++){String[]p=lines.get(i).split(",",-1);result.add(new Window(p[0],Double.parseDouble(p[1]),Double.parseDouble(p[2]),Double.parseDouble(p[3]),Double.parseDouble(p[4]),p.length>8?p[8]:""));}return result;}
+    static void emit(Window w,int repetition,String operation,Result r){System.out.printf(Locale.ROOT,"%s,%d,%s,%s,%.12g,%.12g,%.12g,%.12g,%d,%s,%s,%.6f,%.6f,%.6f,\"%s\",\"%s\",,,%n",w.name,repetition,operation,w.theme,w.minx,w.miny,w.maxx,w.maxy,r.rows,r.ids,r.content,r.readMs,r.validationMs,r.totalMs,r.projection,PREDICATE);}
+}

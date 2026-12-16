@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
-.PHONY: help check setup build test-contract-engines validate data optimize smoke bench stress stress-500 stress-1000 report cache io-diagnostics duckdb-cache geographic-jumps memory bench-concurrent bench-concurrent-warm bench-concurrent-mixed bench-concurrent-cold bench-concurrent-report benchmark-suite all
+.PHONY: help check setup build test-contract-engines validate data optimize smoke bench stress stress-500 stress-1000 report cache io-diagnostics duckdb-cache geographic-jumps memory bench-concurrent bench-concurrent-warm bench-concurrent-mixed bench-concurrent-cold bench-concurrent-report benchmark-suite all osm-check osm-build osm-test osm-metadata osm-smoke osm-quick osm-spatial osm-thematic osm-cache osm-memory osm-concurrent osm-versions osm-report osm-suite osm-package
 help:
 	@echo "GeoParquet reader benchmark (DuckDB vs Parquetry vs parquet-java)"
 	@echo "  make check              Check requirements"
@@ -28,6 +28,14 @@ help:
 	@echo "  make data               Download public datasets (about 7 GiB total)"
 	@echo "  make optimize           Generate optimized layouts from local raw"
 	@echo "  make all                Run main benchmark and diagnostics"
+	@echo "  make osm-test           Offline OSM fixture/contract/transport tests"
+	@echo "  make osm-check          Public HTTP Range/snapshot capability probe"
+	@echo "  make osm-build          Build OSM reader adapters"
+	@echo "  make osm-metadata       Bounded footer and pruning diagnostics"
+	@echo "  make osm-smoke          Tiny public-HTTP correctness run"
+	@echo "  make osm-quick          Bounded sequential comparison"
+	@echo "  make osm-thematic       Bounded thematic workload"
+	@echo "  make osm-report         Offline report from RUN_DIR"
 check:
 	@bash scripts/check.sh
 setup:
@@ -78,3 +86,45 @@ bench-concurrent-report: bench-concurrent-warm bench-concurrent-mixed bench-conc
 	@tar -czf results/geoparquet-concurrency-report-data.tar.gz -C results report-concurrency
 	@echo "Archive: results/geoparquet-concurrency-report-data.tar.gz"
 benchmark-suite: bench geographic-jumps memory bench-concurrent-report
+
+OSM_URL ?= https://download.openplanetdata.com/osm/planet/geoparquet/v1/planet-latest.osm.parquet
+READERS ?= duckdb,parquetry,parquet-java
+RUN_DIR ?=
+OSM_RUN_DIR_ARG = $(if $(RUN_DIR),--run-dir "$(RUN_DIR)",)
+
+osm-check:
+	@uv run --frozen python -c 'from python.osm_http import RangeClient; import json; s=RangeClient("$(OSM_URL)",budget_bytes=1048576).probe(); print(json.dumps(s.__dict__,indent=2))'
+osm-build:
+	@JAVA_HOME="$${JAVA25_HOME:-$${HOME}/.sdkman/candidates/java/25.0.2-tem}" mvn -q -f java/pom.xml -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+	@JAVA_HOME="$${JAVA17_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" mvn -q -f java-parquet/pom.xml -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+osm-test:
+	@uv run --frozen python -m unittest discover -s tests -p 'test_*.py'
+osm-metadata:
+	@test -n "$(RUN_DIR)" || { echo 'RUN_DIR is required' >&2; exit 2; }
+	@mkdir -p "$(RUN_DIR)"
+	@uv run --frozen python python/osm_metadata.py --url "$(OSM_URL)" --workload "$${WORKLOAD:-config/osm/workload-spatial.csv}" --output "$(RUN_DIR)" --budget-bytes "$${METADATA_BUDGET_BYTES:-134217728}"
+osm-smoke:
+	@uv run --frozen python scripts/run-osm.py smoke --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-quick:
+	@uv run --frozen python scripts/run-osm.py quick --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-spatial:
+	@uv run --frozen python scripts/run-osm.py spatial --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-thematic:
+	@OPERATIONS=thematic uv run --frozen python scripts/run-osm.py thematic --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-cache:
+	@uv run --frozen python scripts/run-osm.py cache --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-memory:
+	@uv run --frozen python scripts/run-osm.py memory --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-concurrent:
+	@uv run --frozen python scripts/run-osm.py concurrent --url "$(OSM_URL)" --readers "$(READERS)" $(OSM_RUN_DIR_ARG)
+osm-versions:
+	@MATRIX="$${MATRIX:-config/osm/reader-matrix.json}" bash scripts/build-osm-matrix.sh
+osm-report:
+	@test -n "$(RUN_DIR)" || { echo 'RUN_DIR is required' >&2; exit 2; }
+	@uv run --frozen python scripts/report-osm.py "$(RUN_DIR)"
+osm-package:
+	@test -n "$(RUN_DIR)" || { echo 'RUN_DIR is required' >&2; exit 2; }
+	@uv run --frozen python scripts/package-osm.py "$(RUN_DIR)"
+osm-suite:
+	@test -n "$(RUN_DIR)" || { echo 'RUN_DIR is required for suite output' >&2; exit 2; }
+	@bash scripts/run-osm-suite.sh "$(RUN_DIR)"

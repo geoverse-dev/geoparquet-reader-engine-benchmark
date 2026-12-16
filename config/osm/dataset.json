@@ -1,0 +1,20 @@
+{
+  "name": "openplanetdata-osm-planet",
+  "url": "https://download.openplanetdata.com/osm/planet/geoparquet/v1/planet-latest.osm.parquet",
+  "contract": "osm-bbox-v1",
+  "expected_schema": {
+    "osm_type": "string_or_categorical",
+    "osm_id": "signed_int64",
+    "tags": "map_string_string",
+    "bbox_leaves": "double",
+    "geometry": "wkb"
+  },
+  "historical_observation": {
+    "observed_at": "2026-12-15",
+    "content_length": 186757488876,
+    "etag": "\"73e25d0a3734ca638003768218ee1342-5566\"",
+    "last_modified": "Tue, 15 Dec 2026 05:07:48 GMT"
+  },
+  "metadata_budget_bytes": 134217728,
+  "smoke_budget_bytes": 2147483648
+}
