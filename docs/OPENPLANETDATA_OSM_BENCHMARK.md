@@ -5,6 +5,12 @@ OpenPlanetData OSM planet without S3 credentials or a full-planet download. It i
 a reader benchmark, not a GeoServer benchmark. The existing Overture commands,
 `bbox-v1` contract, and historical `results/` content are unchanged.
 
+The companion
+[OpenPlanetData GeoParquet optimization record](https://github.com/geoverse-dev/openplanetdata-geoparquet-optimization)
+preserves historical reports, selected sanitized run packages, producer
+provenance and subsequent Parquetry/GeoServer Cloud investigations. This
+repository remains canonical for executable benchmark code.
+
 The dataset complements the regional Overture layouts with a single, roughly
 187 GB, globally distributed OSM GeoParquet. It is useful for measuring practical
 remote-read latency, spatial pruning and read amplification, cache reuse across
@@ -106,3 +112,7 @@ Workload widths are longitude/latitude degrees and therefore do not represent
 equal physical areas. Zurich and Sydney are proposed centers, not claimed as
 exact replications of prior PR measurements. No benchmark result is committed
 or claimed by this implementation.
+
+See also the [static implementation audit](OPENPLANETDATA_OSM_IMPLEMENTATION_AUDIT.md),
+which records implemented behavior and compatibility limitations without
+performing a remote run.
