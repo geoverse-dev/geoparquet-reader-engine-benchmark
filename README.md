@@ -20,6 +20,9 @@ timings must not be pooled. Overture compares three layouts of a regional
 buildings dataset; OpenPlanetData evaluates reader behavior against one large,
 mutable, globally distributed OSM snapshot. See the
 [OpenPlanetData OSM benchmark guide](docs/OPENPLANETDATA_OSM_BENCHMARK.md).
+Historical reports, sanitized run packages and the wider producer/Parquetry/
+GeoServer Cloud engineering record are maintained separately in
+[openplanetdata-geoparquet-optimization](https://github.com/geoverse-dev/openplanetdata-geoparquet-optimization).
 
 ## Requirements
 
@@ -103,6 +106,9 @@ repository state. Use a new `RUN_DIR` for every run.
 | `make osm-thematic` | Run bounded OSM tag-filter workloads | `RUN_DIR` |
 | `make osm-report` | Generate Markdown/HTML and CSV summaries for an OSM run | `RUN_DIR` |
 | `make osm-package` | Package one OSM run for review or archival | `RUN_DIR.tar.gz` |
+
+For an implementation-oriented inventory of targets, contracts and known gaps,
+see the [OSM static audit](docs/OPENPLANETDATA_OSM_IMPLEMENTATION_AUDIT.md).
 
 For a quick small run:
 
