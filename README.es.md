@@ -19,6 +19,22 @@ percentiles y las métricas de rango que expone cada backend; los diagnósticos
 estudian el primer
 acceso, reutilización de cache, saltos geográficos y memoria del proceso.
 
+El repositorio también permite usar como segundo dataset el planeta público y
+optimizado de **OpenPlanetData OpenStreetMap**. Su único objeto GeoParquet, de
+aproximadamente 187 GB, permite evaluar a escala planetaria el acceso remoto a
+metadata, pruning espacial, amplificación de lectura, reutilización de cache,
+saltos geográficos, filtros temáticos y materialización completa de features. Se
+lee directamente por HTTPS público mediante requests Range acotados: el harness
+no descarga el planeta ni necesita credenciales S3. DuckDB rows, DuckDB Arrow,
+Parquetry y parquet-java ejecutan el contrato común `osm-bbox-v1` y validan
+resultados canónicos.
+
+Los estudios de Overture y OpenPlanetData responden preguntas distintas y sus
+tiempos no deben agregarse. Overture compara tres layouts de edificios de una
+región; OpenPlanetData evalúa lectores sobre un único snapshot OSM global, grande
+y mutable. Consulte la
+[guía del benchmark OpenPlanetData OSM](docs/OPENPLANETDATA_OSM_BENCHMARK.md).
+
 ## Requisitos
 
 Shell de Linux o macOS, `git`, `curl`, `make`, **Java 25** (incluyendo preview
@@ -76,6 +92,23 @@ descargas, no para mediciones controladas de latencia. Sin credenciales del R2
 original, ejecute `make data`, suba los objetos a un bucket S3 propio y configure
 `R2_BUCKET`, `R2_ENDPOINT` y las credenciales. Consulte `docs/DATA.md`.
 
+### Inicio rápido con OpenPlanetData OSM
+
+La ruta OSM no requiere credenciales y funciona en modo remoto. Primero valide
+todo offline y luego use un directorio de salida explícito por corrida:
+
+```bash
+make osm-test
+make osm-build
+RUN_DIR=results/osm/smoke-01 make osm-smoke
+RUN_DIR=results/osm/smoke-01 make osm-report
+```
+
+`osm-smoke`, `osm-quick` y `osm-thematic` usan lecturas HTTP Range y nunca
+descargan el objeto completo. Como `planet-latest` cambia con el tiempo, cada
+corrida registra y verifica URL, tamaño, ETag, Last-Modified, hash del workload y
+estado del repositorio. Use un `RUN_DIR` nuevo para cada ejecución.
+
 ## Comandos
 
 | Comando | Propósito | Salida principal |
@@ -98,6 +131,13 @@ original, ejecute `make data`, suba los objetos a un bucket S3 propio y configur
 | `make data` | Descargar los tres GeoParquet públicos | `data/` |
 | `make optimize` | Recrear layouts desde `data/raw/raw.parquet` | `data/optimized/` |
 | `make all` | Comparación principal y diagnósticos | `results/` |
+| `make osm-test` | Ejecutar toda la suite offline, fixtures OSM y guardas de transporte | Consola |
+| `make osm-build` | Compilar los adaptadores OSM de Parquetry y parquet-java | Artefactos Maven |
+| `make osm-smoke` | Ejecutar un smoke OSM acotado sobre HTTPS público | `RUN_DIR` |
+| `make osm-quick` | Ejecutar el workload espacial OSM global | `RUN_DIR` |
+| `make osm-thematic` | Ejecutar filtros acotados sobre tags OSM | `RUN_DIR` |
+| `make osm-report` | Generar resúmenes Markdown/HTML y CSV de una corrida OSM | `RUN_DIR` |
+| `make osm-package` | Empaquetar una corrida OSM para revisión o archivo | `RUN_DIR.tar.gz` |
 
 Corrida rápida:
 

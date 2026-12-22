@@ -1,5 +1,26 @@
 # Data, remote access and credentials
 
+This repository has two independent dataset families. The historical Overture
+study uses three regional objects in S3-compatible storage. The OpenPlanetData
+OSM study reads one public planet-scale object over HTTPS. Their workloads,
+contracts and results are intentionally separate.
+
+## OpenPlanetData OSM planet
+
+Public object:
+`https://download.openplanetdata.com/osm/planet/geoparquet/v1/planet-latest.osm.parquet`.
+
+The object is roughly 187 GB and must not be downloaded as part of the benchmark.
+The `osm-*` targets use bounded HTTP Range requests, reject servers that ignore a
+Range request, and enforce transfer budgets for the controlled transports. No
+S3 credentials are required. `planet-latest` is mutable: manifests record its
+resolved URL, content length, ETag and Last-Modified value and reject changes
+during a run. Results from different object identities are not paired.
+
+Dataset configuration and workloads live under `config/osm/`. See
+[`OPENPLANETDATA_OSM_BENCHMARK.md`](OPENPLANETDATA_OSM_BENCHMARK.md) before
+running a remote workload.
+
 ## Published public objects (recorded during original study)
 
 Base URL: `https://pub-f31f4e8d3c804f2bab542268b9915ad7.r2.dev/`

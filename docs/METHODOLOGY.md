@@ -20,11 +20,33 @@ make build
 
 Because Parquetry's upstream build and dependency graph may evolve, the historical commit may require adjustments. The default setup fetches the upstream repository and checks out the latest `origin/main` commit. Set `PARQUETRY_REF` to a branch, tag, or commit for a reproducible run. Always record the resolved commit printed by setup with published benchmark results. The benchmark source and Maven coordinates are from the provided archive.
 
-## Dataset
+## Overture dataset
 
 Overture Maps buildings / Argentina. Original ~26,765,980 features, file size ~2,455,532,869 bytes. Optimized files are ~2.46 GB each, ZSTD compressed and Hilbert ordered. The optimization script uses `gpio sort hilbert` with `--row-group-size 50000`; 1.1 includes explicit `--add-bbox`, 2.0 uses native geometry metadata.
 
 Input/output SHA256 checksums from the study are preserved in `results/reference/artifacts.json`. The input was originally a local NFS file, not bundled in the ZIP.
+
+## OpenPlanetData OSM dataset
+
+The independent OSM benchmark targets the public optimized OpenPlanetData planet
+GeoParquet over HTTPS. It exists to exercise reader behavior at a scale and
+feature diversity that the regional Overture buildings study does not provide:
+footer access, row-group pruning, remote byte amplification, cache behavior,
+widely separated spatial windows, complete WKB/MAP consumption and bounded tag
+filters.
+
+The `osm-bbox-v1` contract uses inclusive overlap against physical DOUBLE bbox
+columns, rejects null/non-finite/inverted bboxes and identifies records by
+`(osm_type, osm_id)`. Multi-reader runs compare row counts and canonical hashes;
+features and thematic operations consume IDs, WKB, bbox values and the complete
+tags map. Bbox overlap is not exact geometry intersection.
+
+The planet URL is mutable. Each run guards the object with metadata and bounded
+Range probes before and after execution and records the resolved identity in its
+manifest. Cache state, warmups, reader configuration and snapshot identity are
+part of the result and must accompany any latency claim. Overture and OSM results
+must not be combined into one ranking. Full details and commands are in
+[`OPENPLANETDATA_OSM_BENCHMARK.md`](OPENPLANETDATA_OSM_BENCHMARK.md).
 
 ## Main benchmark: `make bench`
 

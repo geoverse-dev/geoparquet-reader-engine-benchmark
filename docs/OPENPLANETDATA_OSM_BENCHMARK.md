@@ -5,6 +5,13 @@ OpenPlanetData OSM planet without S3 credentials or a full-planet download. It i
 a reader benchmark, not a GeoServer benchmark. The existing Overture commands,
 `bbox-v1` contract, and historical `results/` content are unchanged.
 
+The dataset complements the regional Overture layouts with a single, roughly
+187 GB, globally distributed OSM GeoParquet. It is useful for measuring practical
+remote-read latency, spatial pruning and read amplification, cache reuse across
+nearby and distant windows, thematic MAP filtering, and the cost of consuming
+complete features from a planet-scale object. It does not by itself isolate the
+reader implementation from network, cache, object layout or runtime effects.
+
 ## Current implementation status
 
 The implemented v1 foundation includes deterministic workloads, a separate
@@ -33,8 +40,10 @@ Remaining compatibility gaps are explicit:
   sequential rather than emitting misleading metrics. `osm-versions` validates
   the version matrix and exits nonzero with the gap stated.
 
-These are deviations from the full implementation specification and must be
-resolved before describing the harness as a three-reader comparison.
+These gaps apply to the extended cache, memory, concurrency and version modes.
+They must be resolved before those modes are described as complete. The core
+spatial and thematic workloads are executable across the three readers, with
+DuckDB Arrow reported as an additional DuckDB materialization configuration.
 
 ## Safe local commands
 
