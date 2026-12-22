@@ -6,6 +6,21 @@ A reproducible benchmark harness comparing **DuckDB/httpfs**, **Parquetry**, and
 
 The original study uses Overture Maps **Argentina buildings** (~26.77 million records) in three layouts: `raw`, Hilbert/ZSTD GeoParquet 1.1, and Hilbert/ZSTD GeoParquet 2.0. The principal benchmark uses **150 BBOX queries** and compares DuckDB/httpfs defaults, Parquetry with Tileverse `CachingRangeReader`, and parquet-java with Hadoop S3A defaults. It measures latency, row counts, percentiles, and the range metrics each backend exposes; diagnostic runs examine first-read I/O, cache reuse, geographic jumps, and process memory.
 
+The repository also supports the public optimized **OpenPlanetData OpenStreetMap
+planet** as a second, independent dataset. Its roughly 187 GB single GeoParquet
+object provides a realistic planet-scale test of remote metadata access, spatial
+pruning, read amplification, cache reuse, geographic jumps, thematic filtering,
+and complete feature materialization. It is read directly over public HTTPS with
+bounded Range requests: the harness does not download the planet and does not
+require S3 credentials. DuckDB rows, DuckDB Arrow, Parquetry, and parquet-java
+execute the same `osm-bbox-v1` query contract and validate canonical results.
+
+The Overture and OpenPlanetData studies answer different questions and their
+timings must not be pooled. Overture compares three layouts of a regional
+buildings dataset; OpenPlanetData evaluates reader behavior against one large,
+mutable, globally distributed OSM snapshot. See the
+[OpenPlanetData OSM benchmark guide](docs/OPENPLANETDATA_OSM_BENCHMARK.md).
+
 ## Requirements
 
 Linux or macOS shell, `git`, `curl`, `make`, **Java 25** (including preview features) for Parquetry, a **Java 17 runtime** for parquet-java/Hadoop S3A, Maven, Python 3.11+, and [uv](https://docs.astral.sh/uv/). Set `JAVA17_HOME` or `PARQUET_JAVA_BIN` if Java 17 is not installed at the common Linux path. The separate runtime is required because current Hadoop S3A is incompatible with Java 25; it does not change the workload. AWS CLI is optional if you supply R2 credentials through environment variables.
@@ -42,6 +57,23 @@ This is an S3 API endpoint, **not an anonymous URL**: access requires valid cred
 
 These URLs are recorded from the original experiments, **not revalidated here**. The public `r2.dev` endpoint can be rate-limited; it is primarily suitable for downloads, not controlled latency benchmarks. If you do not have R2 S3 credentials, run `make data`, upload the three objects to your own S3-compatible bucket, then set `R2_BUCKET`, `R2_ENDPOINT`, and credentials. See `docs/DATA.md`.
 
+### OpenPlanetData OSM quick start
+
+The OSM path is credential-free and remote-only. Start with offline validation,
+then choose an explicit output directory for each remote run:
+
+```bash
+make osm-test
+make osm-build
+RUN_DIR=results/osm/smoke-01 make osm-smoke
+RUN_DIR=results/osm/smoke-01 make osm-report
+```
+
+`osm-smoke`, `osm-quick`, and `osm-thematic` use HTTP Range reads and never
+download the complete object. `planet-latest` changes over time, so every run
+records and verifies its URL, size, ETag, Last-Modified value, workload hash and
+repository state. Use a new `RUN_DIR` for every run.
+
 ## Commands
 
 | Command | Purpose | Main output |
@@ -64,6 +96,13 @@ These URLs are recorded from the original experiments, **not revalidated here**.
 | `make data` | Download all three public GeoParquet files | `data/` |
 | `make optimize` | Recreate optimized layouts from `data/raw/raw.parquet` | `data/optimized/` |
 | `make all` | Main comparison + cache + geography + memory | `results/` |
+| `make osm-test` | Run the complete offline suite, including OSM fixtures and transport guards | Console |
+| `make osm-build` | Build the Parquetry and parquet-java OSM adapters | Maven artifacts |
+| `make osm-smoke` | Run a bounded public-HTTPS OSM smoke workload | `RUN_DIR` |
+| `make osm-quick` | Run the global OSM spatial workload | `RUN_DIR` |
+| `make osm-thematic` | Run bounded OSM tag-filter workloads | `RUN_DIR` |
+| `make osm-report` | Generate Markdown/HTML and CSV summaries for an OSM run | `RUN_DIR` |
+| `make osm-package` | Package one OSM run for review or archival | `RUN_DIR.tar.gz` |
 
 For a quick small run:
 

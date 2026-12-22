@@ -1,0 +1,4 @@
+name,minx,miny,maxx,maxy,region,density,scale,theme
+tandil-small,-59.135,-37.325,-59.125,-37.315,Tandil,urban,0.01,
+buenos-aires-small,-58.385,-34.605,-58.375,-34.595,Buenos Aires,dense,0.01,
+patagonia-rural-small,-69.505,-45.505,-69.495,-45.495,Patagonia,sparse,0.01,

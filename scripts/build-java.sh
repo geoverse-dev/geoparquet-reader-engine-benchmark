@@ -20,13 +20,13 @@ fi
 
 	# Install Parquetry and its dependency-management POM for the benchmark.
 	# Tileverse Storage is now an external dependency managed by Parquetry.
-	"${MVN[@]}" -q -pl :parquetry-catalog -am \
-		-Dmaven.test.skip=true install
+	"${MVN[@]}" -q -pl :parquetry-dependencies,:parquetry-catalog -am \
+		-DskipTests install
 )
 
 (
 	cd java
-	mvn -q -Dmaven.test.skip=true package dependency:build-classpath \
+	mvn -q -DskipTests package dependency:build-classpath \
 		-Dmdep.outputFile=target/classpath.txt
 )
 

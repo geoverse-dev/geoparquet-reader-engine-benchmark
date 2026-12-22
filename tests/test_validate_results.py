@@ -43,9 +43,8 @@ class ValidationReportTest(unittest.TestCase):
         ]
 
     def status(self, root):
-        return next(csv.DictReader((root / "out/validation-summary.csv").open()))[
-            "validation_status"
-        ]
+        with (root / "out/validation-summary.csv").open() as stream:
+            return next(csv.DictReader(stream))["validation_status"]
 
     def test_matching_compact_summaries(self):
         with tempfile.TemporaryDirectory() as directory:

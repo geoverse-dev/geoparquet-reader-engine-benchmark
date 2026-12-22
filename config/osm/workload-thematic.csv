@@ -1,0 +1,8 @@
+name,minx,miny,maxx,maxy,region,density,scale,theme
+buenos-secondary,-58.405,-34.625,-58.355,-34.575,Buenos Aires,dense,0.05,secondary_roads
+buenos-buildings,-58.405,-34.625,-58.355,-34.575,Buenos Aires,dense,0.05,buildings
+zurich-schools,8.515,47.345,8.565,47.395,Zurich,dense,0.05,schools
+sydney-hospitals,151.185,-33.895,151.235,-33.845,Sydney,dense,0.05,hospitals
+paris-railways,2.325,48.835,2.375,48.885,Paris,dense,0.05,railways
+patagonia-forests,-69.625,-45.625,-69.375,-45.375,Patagonia,sparse,0.25,forests
+london-boundaries,-0.155,51.485,-0.105,51.535,London,dense,0.05,administrative_boundaries

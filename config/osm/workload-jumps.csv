@@ -1,0 +1,7 @@
+name,minx,miny,maxx,maxy,region,density,scale,theme
+tandil-start,-59.135,-37.325,-59.125,-37.315,Tandil,urban,0.01,
+buenos-aires,-58.385,-34.605,-58.375,-34.595,Buenos Aires,dense,0.01,
+zurich,8.535,47.365,8.545,47.375,Zurich,dense,0.01,
+sydney,151.205,-33.875,151.215,-33.865,Sydney,dense,0.01,
+tokyo,139.685,35.675,139.695,35.685,Tokyo,dense,0.01,
+tandil-return,-59.135,-37.325,-59.125,-37.315,Tandil,urban,0.01,
