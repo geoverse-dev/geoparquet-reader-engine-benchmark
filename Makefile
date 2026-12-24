@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
-.PHONY: help check setup build test-contract-engines validate data optimize smoke bench stress stress-500 stress-1000 report cache io-diagnostics duckdb-cache geographic-jumps memory bench-concurrent bench-concurrent-warm bench-concurrent-mixed bench-concurrent-cold bench-concurrent-report benchmark-suite all osm-check osm-build osm-test osm-metadata osm-smoke osm-quick osm-spatial osm-thematic osm-cache osm-memory osm-concurrent osm-versions osm-report osm-suite osm-package
+.PHONY: help check setup build test-contract-engines validate data optimize smoke bench stress stress-500 stress-1000 report cache io-diagnostics duckdb-cache geographic-jumps memory bench-concurrent bench-concurrent-warm bench-concurrent-mixed bench-concurrent-cold bench-concurrent-report benchmark-suite all osm-check osm-build osm-build-parquetry-release osm-test osm-metadata osm-smoke osm-quick osm-spatial osm-thematic osm-cache osm-memory osm-concurrent osm-versions osm-report osm-suite osm-package
 help:
 	@echo "GeoParquet reader benchmark (DuckDB vs Parquetry vs parquet-java)"
 	@echo "  make check              Check requirements"
@@ -89,6 +89,7 @@ benchmark-suite: bench geographic-jumps memory bench-concurrent-report
 
 OSM_URL ?= https://download.openplanetdata.com/osm/planet/geoparquet/v1/planet-latest.osm.parquet
 READERS ?= duckdb,parquetry,parquet-java
+PARQUETRY_RELEASE_VERSION ?= 1.0-RC7
 RUN_DIR ?=
 OSM_RUN_DIR_ARG = $(if $(RUN_DIR),--run-dir "$(RUN_DIR)",)
 
@@ -97,6 +98,9 @@ osm-check:
 osm-build:
 	@JAVA_HOME="$${JAVA25_HOME:-$${HOME}/.sdkman/candidates/java/25.0.2-tem}" mvn -q -f java/pom.xml -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
 	@JAVA_HOME="$${JAVA17_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" mvn -q -f java-parquet/pom.xml -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+
+osm-build-parquetry-release:
+	@PARQUETRY_RELEASE_VERSION="$(PARQUETRY_RELEASE_VERSION)" bash scripts/build-parquetry-release.sh
 osm-test:
 	@uv run --frozen python -m unittest discover -s tests -p 'test_*.py'
 osm-metadata:

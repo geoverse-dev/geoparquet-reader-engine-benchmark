@@ -3,7 +3,9 @@ __pycache__/
 *.pyc
 vendor/parquetry/
 java/target/
+java/target-parquetry-*/
 java/dependency-reduced-pom.xml
+.build/
 .parquetry-src/
 data/**/*.parquet
 # Generated benchmark outputs are local artifacts and must never be committed.
