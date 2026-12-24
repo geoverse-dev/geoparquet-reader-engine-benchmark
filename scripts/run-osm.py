@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from python.osm_http import RangeClient
+from python.osm_transport import resolve_transport_profile
 
 DEFAULT_URL = "https://download.openplanetdata.com/osm/planet/geoparquet/v1/planet-latest.osm.parquet"
 EXPENSIVE = {"spatial", "concurrent", "versions", "memory"}
@@ -51,6 +52,16 @@ TRIAL_FIELDS = [
     "cache_misses",
     "cache_bypass_calls",
     "cache_bypass_bytes",
+    "transport_profile",
+    "transport_coalesce_gap_bytes",
+    "transport_coalesce_max_bytes",
+    "transport_parallelism",
+    "single_range_calls",
+    "batch_range_calls",
+    "logical_range_requests",
+    "requested_bytes",
+    "coalesced_requests",
+    "overfetch_bytes",
 ]
 
 
@@ -127,6 +138,24 @@ def main():
     cache_max_read_bytes = positive(
         "CACHE_MAX_READ_BYTES", os.environ.get("CACHE_MAX_READ_BYTES", str(512 << 20))
     )
+    transport_profile = resolve_transport_profile(
+        os.environ.get("OSM_TRANSPORT", "single-sequential"),
+        gap_bytes=(
+            int(os.environ["COALESCE_GAP_BYTES"])
+            if os.environ.get("COALESCE_GAP_BYTES")
+            else None
+        ),
+        max_bytes=(
+            int(os.environ["COALESCE_MAX_BYTES"])
+            if os.environ.get("COALESCE_MAX_BYTES")
+            else None
+        ),
+        parallelism=(
+            int(os.environ["TRANSPORT_PARALLELISM"])
+            if os.environ.get("TRANSPORT_PARALLELISM")
+            else None
+        ),
+    )
     timeout = float(args.timeout)
     readers = [item.strip() for item in args.readers.split(",") if item.strip()]
     unknown = set(readers) - KNOWN
@@ -159,8 +188,14 @@ def main():
         "memory": args.memory,
         "max_transfer_bytes": budget,
         "cache_mode": os.environ.get("CACHE_MODE", "on"),
+        "cache_profile": os.environ.get("CACHE_MODE", "on"),
         "cache_bytes": cache_bytes,
         "cache_max_read_bytes": cache_max_read_bytes,
+        "transport_profile": transport_profile.name,
+        "transport_coalesce": transport_profile.coalesce,
+        "transport_coalesce_gap_bytes": transport_profile.gap_bytes,
+        "transport_coalesce_max_bytes": transport_profile.max_bytes,
+        "transport_parallelism": transport_profile.parallelism,
         "query_timeout_seconds": timeout,
         "run_dir": str(destination),
     }
@@ -237,6 +272,10 @@ def main():
                     str(budget),
                     str(cache_bytes),
                     str(cache_max_read_bytes),
+                    transport_profile.name,
+                    str(transport_profile.gap_bytes),
+                    str(transport_profile.max_bytes),
+                    str(transport_profile.parallelism),
                 ]
                 stdout = output.open("w", newline="")
                 csv.writer(stdout).writerow(TRIAL_FIELDS)

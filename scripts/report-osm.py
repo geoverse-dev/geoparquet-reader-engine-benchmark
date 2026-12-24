@@ -27,11 +27,24 @@ def report(run_dir):
             for row in trials
             if row["reader"] == reader and row["operation"] == operation
         ]
+        def integer(row, field):
+            value = row.get(field)
+            return int(value) if value not in (None, "") else None
+
+        def mean(field):
+            numbers = [integer(row, field) for row in selected]
+            numbers = [value for value in numbers if value is not None]
+            return statistics.mean(numbers) if numbers else ""
+
         network = [
-            int(row["network_bytes_transferred"])
-            for row in selected
-            if row.get("network_bytes_transferred")
+            value
+            for value in (integer(row, "network_bytes_transferred") for row in selected)
+            if value is not None
         ]
+        def distinct(field):
+            return ",".join(sorted({
+                row[field] for row in selected if row.get(field)
+            }))
         summary.append(
             {
                 "reader": reader,
@@ -43,19 +56,27 @@ def report(run_dir):
                 "max_ms": max(values),
                 "p95_ms_descriptive": p95,
                 "median_network_bytes": statistics.median(network) if network else "",
+                "mean_http_requests": mean("http_requests"),
+                "mean_network_bytes": mean("network_bytes_transferred"),
+                "mean_requested_bytes": mean("requested_bytes"),
+                "mean_overfetch_bytes": mean("overfetch_bytes"),
+                "mean_logical_range_requests": mean("logical_range_requests"),
+                "mean_single_range_calls": mean("single_range_calls"),
+                "mean_batch_range_calls": mean("batch_range_calls"),
+                "mean_coalesced_requests": mean("coalesced_requests"),
                 "cache_hits": sum(
-                    int(row["cache_hits"]) for row in selected if row.get("cache_hits")
+                    integer(row, "cache_hits") or 0 for row in selected
                 ),
                 "cache_misses": sum(
-                    int(row["cache_misses"])
-                    for row in selected
-                    if row.get("cache_misses")
+                    integer(row, "cache_misses") or 0 for row in selected
+                ),
+                "cache_bypass_calls": sum(
+                    integer(row, "cache_bypass_calls") or 0 for row in selected
                 ),
                 "cache_bypass_bytes": sum(
-                    int(row["cache_bypass_bytes"])
-                    for row in selected
-                    if row.get("cache_bypass_bytes")
+                    integer(row, "cache_bypass_bytes") or 0 for row in selected
                 ),
+                "transport_profile": distinct("transport_profile"),
             }
         )
     with (run_dir / "summary.csv").open("w", newline="") as target:
@@ -67,6 +88,21 @@ def report(run_dir):
         )
         writer.writeheader()
         writer.writerows(summary)
+    plan = manifest.get("plan", {})
+    protocol_lines = []
+    if plan.get("transport_profile"):
+        protocol_lines = [
+            "",
+            f"Transport profile: `{plan.get('transport_profile')}` "
+            f"(coalesce={plan.get('transport_coalesce')}, "
+            f"gap={plan.get('transport_coalesce_gap_bytes')}, "
+            f"max={plan.get('transport_coalesce_max_bytes')}, "
+            f"parallelism={plan.get('transport_parallelism')})",
+            "",
+            f"Cache mode: `{plan.get('cache_mode')}` "
+            f"(bytes={plan.get('cache_bytes')}, "
+            f"max_read_bytes={plan.get('cache_max_read_bytes')})",
+        ]
     lines = [
         "# OpenPlanetData OSM benchmark report",
         "",
@@ -75,6 +111,7 @@ def report(run_dir):
         f"Dataset: `{manifest['dataset']['resolved_url']}`",
         "",
         f"ETag: `{manifest['dataset'].get('etag')}`",
+        *protocol_lines,
         "",
         "## Summary",
         "",
