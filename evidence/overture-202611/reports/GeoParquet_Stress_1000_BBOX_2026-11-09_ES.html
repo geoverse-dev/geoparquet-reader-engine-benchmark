@@ -1,0 +1,126 @@
+<!doctype html><html lang='es'><head><meta charset='utf-8'><title>GeoParquet Stress 1000 BBox</title><style>
+@page { size: A4; margin: 15mm 14mm 14mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #24313d; font: 10.2pt/1.42 Arial, sans-serif; }
+.page { page-break-after: always; min-height: 257mm; }
+.page:last-child { page-break-after: auto; }
+h1 { color: #173f5f; font-size: 24pt; line-height: 1.08; margin: 0 0 7mm; }
+h2 { color: #173f5f; font-size: 14pt; margin: 6mm 0 2.5mm; }
+h3 { color: #173f5f; font-size: 10pt; margin: 0 0 2mm; }
+p { margin: 0 0 3mm; } ul, ol { margin: 2mm 0 4mm 5mm; padding-left: 4mm; } li { margin: 1.4mm 0; }
+.cover h1 { font-size: 33pt; margin-top: 13mm; }
+.eyebrow { color: #11998e; font-size: 8.5pt; font-weight: bold; letter-spacing: 1.1px; }
+.subtitle { color: #526575; font-size: 14pt; max-width: 170mm; }
+.rule { background: #11998e; height: 3px; margin: 9mm 0; width: 46mm; }
+.kpis, .split { display: grid; gap: 3mm; margin: 5mm 0; }
+.kpis { grid-template-columns: 1fr 1fr; } .split { grid-template-columns: repeat(3, 1fr); }
+.kpis div, .split div { background: #f0f5f7; border-left: 4px solid #11998e; padding: 4mm; }
+.kpis b, .split b { color: #173f5f; display: block; font-size: 19pt; }
+.kpis span, .split span { color: #526575; font-size: 8.5pt; }
+.note, .success { border-left: 4px solid #11998e; background: #eef6f4; margin: 4mm 0; padding: 3.5mm; }
+.success { color: #12665e; }
+.final { background: #173f5f; color: white; margin-top: 7mm; padding: 5mm; font-size: 12pt; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 5mm; font-size: 8.3pt; }
+th { background: #173f5f; color: white; padding: 2.2mm; text-align: left; }
+td { border-bottom: 1px solid #dce3e7; padding: 2mm; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f5f7f8; }
+.dense { font-size: 7.5pt; } .dense td, .dense th { padding: 1.45mm; }
+.micro { font-size: 6.7pt; } .micro td, .micro th { padding: 1.1mm; }
+.small { color: #526575; font-size: 8.3pt; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.3pt; }
+.bar-chart { margin: 0 0 4mm; }
+.bar-row { display: grid; grid-template-columns: 46mm 1fr 23mm; gap: 2mm; align-items: center; margin: 1.5mm 0; font-size: 8pt; }
+.bar-row b { text-align: right; color: #173f5f; }
+.track { background: #e8edf0; height: 5mm; } .track i { display: block; height: 100%; min-width: 1px; }
+</style></head><body>
+<section class="page cover">
+  <div class="eyebrow">GEOVERSE · INFORME TÉCNICO · 9 DE NOVIEMBRE DE 2026</div>
+  <h1>Stress test remoto<br>de 1000 consultas BBox</h1>
+  <p class="subtitle">DuckDB/httpfs vs. Parquetry + Tileverse Cache vs. Apache parquet-java/Hadoop S3A</p>
+  <div class="rule"></div>
+  <h2>Resumen ejecutivo</h2>
+  <p>La prueba amplía el workload validado de 150 ventanas a <b>1000 ejecuciones BBox determinísticas</b> por layout y reader. Se materializan <code>id</code>, geometría WKB física y <code>bbox</code>, y se calcula el mismo checksum canónico en los tres engines.</p>
+  <div class="kpis">
+    <div><b>9.000</b><span>observaciones completas</span></div>
+    <div><b>3.000 / 3.000</b><span>grupos funcionalmente equivalentes</span></div>
+    <div><b>0</b><span>diferencias de filas o checksum</span></div>
+    <div><b>7,7–9,6×</b><span>ventaja mediana de Parquetry sobre DuckDB</span></div>
+  </div>
+  <p><b>Resultado:</b> Parquetry presenta la menor latencia en todos los layouts, DuckDB se mantiene segundo y parquet-java muestra la mayor latencia y la cola más pesada. El patrón permanece estable durante seis recorridos completos de las 150 ventanas originales.</p>
+  <div class="note"><b>Alcance.</b> Es una comparación de configuraciones completas —reader, transporte remoto, lifecycle y cache— y no un ranking universal de decoders.</div>
+</section>
+
+<section class="page">
+  <h1>1. Diseño y controles de validez</h1>
+  <h2>Composición de la corrida</h2>
+  <table class=""><thead><tr><th>Dimensión</th><th>Valor</th></tr></thead><tbody><tr><td>Dataset</td><td>Overture Maps · edificios de Argentina</td></tr><tr><td>Layouts</td><td>raw, GeoParquet 1.1 optimizado, GeoParquet 2.0 optimizado</td></tr><tr><td>Readers</td><td>DuckDB/httpfs default, Parquetry/Tileverse Cache, parquet-java/Hadoop S3A</td></tr><tr><td>Consultas</td><td>1000 por reader y layout; 9000 observaciones</td></tr><tr><td>Operación</td><td>materialize: id + WKB física + bbox</td></tr><tr><td>Contrato</td><td>bbox-v1, intersección inclusiva sobre FLOAT físico</td></tr><tr><td>Warmup explícito</td><td>0; sesión persistente dentro de cada reader/layout</td></tr></tbody></table>
+  <h2>Workload</h2>
+  <p>Las 1000 ejecuciones recorren y rotan determinísticamente las 150 ventanas validadas. No representan 1000 regiones únicas: miden duración sostenida, reutilización y estabilidad conservando las coordenadas y distribución del workload original.</p>
+  <div class="split"><div><b>322</b><span>small</span></div><div><b>328</b><span>medium</span></div><div><b>350</b><span>large</span></div></div>
+  <h2>Equivalencia funcional</h2>
+  <table class=""><thead><tr><th>Control</th><th>Resultado</th></tr></thead><tbody><tr><td>Grupos layout/BBox</td><td>3.000</td></tr><tr><td>Readers faltantes</td><td>0</td></tr><tr><td>Diferencias de cantidad de filas</td><td>0</td></tr><tr><td>Diferencias de checksum materializado</td><td>0</td></tr></tbody></table>
+  <div class="success"><b>Quality gate superado:</b> los tres readers produjeron exactamente las mismas filas y bytes canónicos en las 3000 combinaciones verificadas.</div>
+</section>
+
+<section class="page">
+  <h1>2. Resultados de latencia</h1>
+  <div class="bar-chart"><h3>raw: latencia mediana</h3><div class="bar-row"><span>Parquetry + Tileverse Cache</span><div class="track"><i style="width:2.07%;background:#11998e"></i></div><b>69,3 ms</b></div><div class="bar-row"><span>DuckDB / httpfs default</span><div class="track"><i style="width:14.86%;background:#315c8c"></i></div><b>497,3 ms</b></div><div class="bar-row"><span>parquet-java + Hadoop S3A</span><div class="track"><i style="width:100.00%;background:#d97932"></i></div><b>3.345,5 ms</b></div></div><div class="bar-chart"><h3>optimized-v1.1: latencia mediana</h3><div class="bar-row"><span>Parquetry + Tileverse Cache</span><div class="track"><i style="width:1.63%;background:#11998e"></i></div><b>53,7 ms</b></div><div class="bar-row"><span>DuckDB / httpfs default</span><div class="track"><i style="width:14.84%;background:#315c8c"></i></div><b>490,1 ms</b></div><div class="bar-row"><span>parquet-java + Hadoop S3A</span><div class="track"><i style="width:100.00%;background:#d97932"></i></div><b>3.302,5 ms</b></div></div><div class="bar-chart"><h3>optimized-v2.0: latencia mediana</h3><div class="bar-row"><span>Parquetry + Tileverse Cache</span><div class="track"><i style="width:1.73%;background:#11998e"></i></div><b>55,8 ms</b></div><div class="bar-row"><span>DuckDB / httpfs default</span><div class="track"><i style="width:15.06%;background:#315c8c"></i></div><b>486,6 ms</b></div><div class="bar-row"><span>parquet-java + Hadoop S3A</span><div class="track"><i style="width:100.00%;background:#d97932"></i></div><b>3.231,6 ms</b></div></div>
+  <table class="dense"><thead><tr><th>Layout</th><th>Reader/configuración</th><th>Mediana ms</th><th>p95 ms</th><th>p99 ms</th><th>Acumulado s</th></tr></thead><tbody><tr><td>raw</td><td>Parquetry + Tileverse Cache</td><td>69,3</td><td>94,6</td><td>106,1</td><td>63,8</td></tr><tr><td>raw</td><td>DuckDB / httpfs default</td><td>497,3</td><td>636,9</td><td>864,8</td><td>468,3</td></tr><tr><td>raw</td><td>parquet-java + Hadoop S3A</td><td>3.345,5</td><td>8.314,0</td><td>8.750,4</td><td>4.285,3</td></tr><tr><td>optimized-v1.1</td><td>Parquetry + Tileverse Cache</td><td>53,7</td><td>76,8</td><td>83,3</td><td>47,5</td></tr><tr><td>optimized-v1.1</td><td>DuckDB / httpfs default</td><td>490,1</td><td>615,8</td><td>701,8</td><td>447,1</td></tr><tr><td>optimized-v1.1</td><td>parquet-java + Hadoop S3A</td><td>3.302,5</td><td>6.296,7</td><td>6.585,5</td><td>3.614,0</td></tr><tr><td>optimized-v2.0</td><td>Parquetry + Tileverse Cache</td><td>55,8</td><td>80,8</td><td>85,2</td><td>49,3</td></tr><tr><td>optimized-v2.0</td><td>DuckDB / httpfs default</td><td>486,6</td><td>615,0</td><td>674,1</td><td>442,4</td></tr><tr><td>optimized-v2.0</td><td>parquet-java + Hadoop S3A</td><td>3.231,6</td><td>6.087,2</td><td>6.468,8</td><td>3.517,5</td></tr></tbody></table>
+  <p class="small">El acumulado suma tiempos individuales de consulta; no equivale exactamente al tiempo de pared de la ejecución.</p>
+</section>
+
+<section class="page">
+  <h1>3. Ventaja relativa y efecto del layout</h1>
+  <h2>Relación mediana por consulta</h2>
+  <table class=""><thead><tr><th>Layout</th><th>DuckDB / Parquetry</th><th>parquet-java / DuckDB</th><th>parquet-java / Parquetry</th></tr></thead><tbody><tr><td>raw</td><td>7,66×</td><td>9,07×</td><td>85,80×</td></tr><tr><td>optimized-v1.1</td><td>9,60×</td><td>8,13×</td><td>81,45×</td></tr><tr><td>optimized-v2.0</td><td>9,01×</td><td>7,99×</td><td>75,82×</td></tr></tbody></table>
+  <p>Parquetry fue entre <b>7,7× y 9,6×</b> más rápido que DuckDB según el layout. parquet-java necesitó alrededor de ocho a nueve veces el tiempo de DuckDB y entre 76× y 86× el de Parquetry.</p>
+  <h2>Mejora de los layouts optimizados frente a raw</h2>
+  <table class=""><thead><tr><th>Reader/configuración</th><th>GeoParquet 1.1</th><th>GeoParquet 2.0</th></tr></thead><tbody><tr><td>Parquetry + Tileverse Cache</td><td>1,32×</td><td>1,27×</td></tr><tr><td>DuckDB / httpfs default</td><td>1,03×</td><td>1,04×</td></tr><tr><td>parquet-java + Hadoop S3A</td><td>1,16×</td><td>1,20×</td></tr></tbody></table>
+  <ul>
+    <li>Parquetry obtiene la mejora más clara del ordenamiento/layout: 1,32× en v1.1 y 1,27× en v2.0.</li>
+    <li>parquet-java mejora entre 1,16× y 1,20×.</li>
+    <li>DuckDB cambia poco: aproximadamente 1,03–1,04×.</li>
+    <li>Las diferencias entre GeoParquet 1.1 y 2.0 son menores que las diferencias entre configuraciones.</li>
+  </ul>
+  <h2>Costo acumulado de las consultas</h2>
+  <div class="split"><div><b>2,68 min</b><span>Parquetry</span></div><div><b>22,6 min</b><span>DuckDB</span></div><div><b>3,17 h</b><span>parquet-java</span></div></div>
+</section>
+
+<section class="page">
+  <h1>4. Estabilidad, repetición y outliers</h1>
+  <p>Cada ventana original se ejecutó seis veces completas; una séptima vuelta parcial contiene sólo 100 ventanas y una mezcla distinta de tamaños. La tabla compara las seis vueltas equivalentes.</p>
+  <table class="micro"><thead><tr><th>Layout</th><th>Reader</th><th>Vuelta 1</th><th>Vuelta 2</th><th>Vuelta 3</th><th>Vuelta 4</th><th>Vuelta 5</th><th>Vuelta 6</th></tr></thead><tbody><tr><td>raw</td><td>Parquetry + Tileverse Cache</td><td>70,6</td><td>66,0</td><td>67,5</td><td>67,1</td><td>67,4</td><td>66,1</td></tr><tr><td>raw</td><td>DuckDB / httpfs default</td><td>502,5</td><td>492,6</td><td>487,6</td><td>493,6</td><td>487,9</td><td>496,9</td></tr><tr><td>raw</td><td>parquet-java + Hadoop S3A</td><td>3.336,5</td><td>3.300,9</td><td>3.417,3</td><td>3.290,7</td><td>3.396,5</td><td>3.248,4</td></tr><tr><td>optimized-v1.1</td><td>Parquetry + Tileverse Cache</td><td>55,2</td><td>52,3</td><td>52,2</td><td>52,3</td><td>50,7</td><td>50,7</td></tr><tr><td>optimized-v1.1</td><td>DuckDB / httpfs default</td><td>486,0</td><td>488,3</td><td>489,1</td><td>487,7</td><td>482,4</td><td>482,5</td></tr><tr><td>optimized-v1.1</td><td>parquet-java + Hadoop S3A</td><td>3.309,6</td><td>3.315,8</td><td>3.306,7</td><td>3.286,3</td><td>3.302,3</td><td>3.243,1</td></tr><tr><td>optimized-v2.0</td><td>Parquetry + Tileverse Cache</td><td>57,7</td><td>54,1</td><td>54,2</td><td>54,3</td><td>53,5</td><td>53,8</td></tr><tr><td>optimized-v2.0</td><td>DuckDB / httpfs default</td><td>486,3</td><td>485,0</td><td>484,4</td><td>477,3</td><td>488,7</td><td>478,8</td></tr><tr><td>optimized-v2.0</td><td>parquet-java + Hadoop S3A</td><td>3.223,7</td><td>3.267,6</td><td>3.212,1</td><td>3.217,4</td><td>3.220,8</td><td>3.211,5</td></tr></tbody></table>
+  <h2>Lectura</h2>
+  <ul>
+    <li>No aparece degradación progresiva durante las seis vueltas completas.</li>
+    <li>DuckDB se mantiene cerca de 480–500 ms de mediana global según layout.</li>
+    <li>Parquetry permanece cerca de 51–67 ms; parquet-java, cerca de 3,2–3,4 s.</li>
+    <li>La séptima vuelta no es comparable directamente porque sólo incluye 100 consultas y está sesgada por la rotación del workload.</li>
+  </ul>
+  <h2>Máximo observado por configuración</h2>
+  <table class="micro"><thead><tr><th>Layout</th><th>Reader</th><th>Consulta</th><th>Máximo ms</th><th>Filas</th></tr></thead><tbody><tr><td>raw</td><td>Parquetry + Tileverse Cache</td><td>large-02-stress-0102</td><td>2.055,6</td><td>137.159</td></tr><tr><td>raw</td><td>DuckDB / httpfs default</td><td>small-01-stress-0001</td><td>3.272,7</td><td>121</td></tr><tr><td>raw</td><td>parquet-java + Hadoop S3A</td><td>large-49-stress-0149</td><td>12.998,6</td><td>158.174</td></tr><tr><td>optimized-v1.1</td><td>Parquetry + Tileverse Cache</td><td>large-01-stress-0101</td><td>1.171,4</td><td>136.622</td></tr><tr><td>optimized-v1.1</td><td>DuckDB / httpfs default</td><td>small-01-stress-0001</td><td>2.560,9</td><td>121</td></tr><tr><td>optimized-v1.1</td><td>parquet-java + Hadoop S3A</td><td>large-02-stress-0215</td><td>6.911,2</td><td>137.159</td></tr><tr><td>optimized-v2.0</td><td>Parquetry + Tileverse Cache</td><td>small-01-stress-0001</td><td>1.199,6</td><td>121</td></tr><tr><td>optimized-v2.0</td><td>DuckDB / httpfs default</td><td>large-02-stress-0102</td><td>2.396,0</td><td>137.159</td></tr><tr><td>optimized-v2.0</td><td>parquet-java + Hadoop S3A</td><td>large-42-stress-0368</td><td>6.684,5</td><td>145.379</td></tr></tbody></table>
+  <p class="small">DuckDB y Parquetry concentran sus máximos principalmente en primeras lecturas y ventanas grandes. parquet-java conserva una cola más pesada, especialmente sobre raw.</p>
+</section>
+
+<section class="page">
+  <h1>5. Conclusiones y límites</h1>
+  <ol>
+    <li><b>Parquetry + Tileverse Cache gana esta corrida validada.</b> Tiene la menor mediana y p95 en los tres layouts.</li>
+    <li><b>DuckDB default queda segundo.</b> Su rendimiento es estable, pero aprovecha poco los layouts optimizados en esta prueba.</li>
+    <li><b>parquet-java + Hadoop S3A queda tercero.</b> Presenta latencia elevada, máximos mayores y la cola más pesada.</li>
+    <li><b>El resultado corto se sostiene en una corrida prolongada.</b> Las 1000 consultas no cambian el orden observado en la suite de 150.</li>
+    <li><b>La equivalencia está demostrada.</b> No hubo diferencias de filas ni checksum entre readers.</li>
+  </ol>
+  <h2>Limitaciones</h2>
+  <ul>
+    <li>Las configuraciones de cache son naturales pero no idénticas.</li>
+    <li>La prueba incluye red, object storage, transporte, runtime y lifecycle; no aísla solamente el decoder.</li>
+    <li>Las 1000 ejecuciones reutilizan 150 ventanas; evalúan carga sostenida y no amplitud geográfica de 1000 regiones únicas.</li>
+    <li>La corrida utilizó DuckDB default con <code>fetchall()</code>. No incluye todavía DuckDB tuned ni la configuración DuckDB Arrow incorporada después.</li>
+    <li>Los resultados son específicos del dataset, endpoint, versiones y entorno utilizados.</li>
+  </ul>
+  <div class="final"><b>Conclusión publicable:</b> para el workload remoto y las configuraciones completas ensayadas, Parquetry + Tileverse Cache ofrece el mejor rendimiento sostenido, con equivalencia funcional total frente a DuckDB y parquet-java.</div>
+  <h2>Artefactos de origen</h2>
+  <p><code>results/stress/r2-stress-1000-runs.csv</code><br><code>results/stress/r2-stress-1000-summary.csv</code></p>
+</section>
+</body></html>

@@ -35,7 +35,7 @@ class OsmJavaEnginesTest(unittest.TestCase):
         if not all(path.exists() for path in required):
             raise unittest.SkipTest("run make osm-build first")
 
-    def test_features_and_thematic_match_duckdb(self):
+    def test_ids_features_and_thematic_match_duckdb(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             fixture = root / "osm.parquet"
@@ -45,6 +45,9 @@ class OsmJavaEnginesTest(unittest.TestCase):
                 "name,minx,miny,maxx,maxy,region,density,scale,theme\nfixture,0,0,3,3,test,test,3,secondary_roads\n"
             )
             con = connect()
+            expected_ids = query(
+                con, str(fixture), (0, 0, 3, 3), "ids", "secondary_roads"
+            )
             expected_features = query(
                 con, str(fixture), (0, 0, 3, 3), "features", "secondary_roads"
             )
@@ -52,7 +55,9 @@ class OsmJavaEnginesTest(unittest.TestCase):
                 con, str(fixture), (0, 0, 3, 3), "thematic", "secondary_roads"
             )
             con.close()
+            self.assertGreater(int(expected_ids["rows"]), 0)
             for operation, expected in (
+                ("ids", expected_ids),
                 ("features", expected_features),
                 ("thematic", expected_theme),
             ):
@@ -69,7 +74,7 @@ class OsmJavaEnginesTest(unittest.TestCase):
                     )
                     self.assertEqual(str(expected["rows"]), row[8], engine)
                     self.assertEqual(expected["id_hash"], row[9], engine)
-                    self.assertEqual(expected["content_hash"], row[10], engine)
+                    self.assertEqual(expected["content_hash"] or "", row[10], engine)
             parquetry = self.commands(fixture, workload, "features")[0][1]
             parquetry[-3] = "1"
             parquetry[-2] = "on"

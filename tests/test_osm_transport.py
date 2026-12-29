@@ -172,7 +172,7 @@ class OsmTransportIntegrationTest(unittest.TestCase):
         )
         rows = list(csv.reader(io.StringIO(result.stdout)))
         for row in rows:
-            self.assertEqual(32, len(row), row)
+            self.assertEqual(40, len(row), row)
             self.assertEqual(str(self.expected["rows"]), row[8])
             self.assertEqual(self.expected["id_hash"], row[9])
             self.assertEqual(self.expected["content_hash"], row[10])
@@ -263,6 +263,104 @@ class OsmTransportIntegrationTest(unittest.TestCase):
         self.assertGreaterEqual(int(coalesced[31]), 0)
         self.assertEqual(single[9], coalesced[9])
         self.assertEqual(single[10], coalesced[10])
+
+    def test_parquetry_budget_is_cumulative_across_repeats(self):
+        footer_requests, footer_bytes = self.footer_stats("single-sequential")
+        self.clear_events()
+        baseline = self.run_benchmark(
+            "single-sequential", gap=0, maximum=0, parallelism=1, repeats=1
+        )
+        query_bytes = int(baseline[0][17])
+        self.assertGreater(query_bytes, 0)
+        budget = footer_bytes + query_bytes + max(1, query_bytes // 2)
+        self.clear_events()
+        failed = subprocess.run(
+            [
+                *self.java_common,
+                "-cp",
+                f"{self.classes}:{self.classpath_file.read_text().strip()}",
+                "dev.geoverse.bench.OsmParquetryBench",
+                self.url,
+                str(self.workload),
+                "features",
+                "2",
+                "0",
+                "off",
+                str(budget),
+                "0",
+                "0",
+                "single-sequential",
+                "0",
+                "0",
+                "1",
+            ],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+        self.assertNotEqual(0, failed.returncode)
+        self.assertIn("transfer budget exceeded", failed.stderr)
+        completed = [line for line in failed.stdout.splitlines() if line.strip()]
+        self.assertEqual(1, len(completed))
+
+    def test_parquet_java_budget_is_cumulative_across_repeats(self):
+        java17 = (
+            Path(
+                os.environ.get(
+                    "JAVA17_HOME", "/usr/lib/jvm/java-17-openjdk-amd64"
+                )
+            )
+            / "bin/java"
+        )
+        classpath_file = ROOT / "java-parquet/target/classpath.txt"
+        classes = ROOT / "java-parquet/target/classes"
+        if not all(path.exists() for path in (java17, classpath_file, classes)):
+            raise unittest.SkipTest("run make osm-build first")
+        command = [
+            str(java17),
+            "-cp",
+            f"{classes}:{classpath_file.read_text().strip()}",
+            "dev.geoverse.bench.OsmParquetJavaBench",
+            self.url,
+            str(self.workload),
+            "features",
+        ]
+        self.clear_events()
+        subprocess.run(
+            [*command, "0", "0"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        footer_bytes = self.server_stats()[1]
+        self.clear_events()
+        baseline = subprocess.run(
+            [*command, "1", "0", str(1 << 30)],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        baseline_rows = [
+            line for line in baseline.stdout.splitlines() if line.strip()
+        ]
+        self.assertEqual(1, len(baseline_rows))
+        baseline_row = next(csv.reader(baseline_rows))
+        query_bytes = int(baseline_row[17])
+        self.assertGreater(query_bytes, 0)
+        budget = footer_bytes + query_bytes + max(1, query_bytes // 2)
+        self.clear_events()
+        failed = subprocess.run(
+            [*command, "2", "0", str(budget)],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+        self.assertNotEqual(0, failed.returncode)
+        self.assertIn("transfer budget exceeded", failed.stderr)
+        completed = [line for line in failed.stdout.splitlines() if line.strip()]
+        self.assertEqual(1, len(completed))
 
     def test_cache_on_repeats_reuse_cached_ranges(self):
         options = dict(

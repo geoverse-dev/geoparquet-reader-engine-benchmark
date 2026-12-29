@@ -20,7 +20,11 @@ public final class HttpRangeInputFile implements InputFile {
     private final long length;
     private final String etag;
     private final long budgetBytes;
+    /** Cumulative across the InputFile lifetime; resetCounters() does not reset it. */
+    private final AtomicLong budgetUsedBytes = new AtomicLong();
     private final AtomicLong transferredBytes = new AtomicLong();
+    private final AtomicLong httpRequests = new AtomicLong();
+    private final AtomicLong requestedBytes = new AtomicLong();
 
     public HttpRangeInputFile(URI uri, Duration timeout) throws IOException {
         this(uri, timeout, Long.MAX_VALUE);
@@ -58,7 +62,9 @@ public final class HttpRangeInputFile implements InputFile {
             ensureOpen(); java.util.Objects.checkFromIndexSize(offset, requested, target.length);
             if (requested == 0) return 0; if (position == length) return -1;
             int count = (int)Math.min((long)requested, length - position);
-            if (transferredBytes.get() + count > budgetBytes) throw new IOException("transfer budget exceeded");
+            reserveBudget(count);
+            httpRequests.incrementAndGet();
+            requestedBytes.addAndGet(count);
             long end = position + count - 1;
             HttpRequest.Builder builder = HttpRequest.newBuilder(uri).timeout(timeout)
                     .header("Accept-Encoding", "identity").header("User-Agent", "geoverse-geoparquet-reader-benchmark/1.0").header("Range", "bytes=" + position + "-" + end).GET();
@@ -86,5 +92,21 @@ public final class HttpRangeInputFile implements InputFile {
         }
         @Override public void close() { closed = true; }
         private void ensureOpen() throws IOException { if (closed) throw new IOException("stream closed"); }
+    }
+    private void reserveBudget(int count) throws IOException {
+        while (true) {
+            long current = budgetUsedBytes.get();
+            if (count > budgetBytes - current) throw new IOException("transfer budget exceeded");
+            if (budgetUsedBytes.compareAndSet(current, current + count)) return;
+        }
+    }
+    long httpRequests() { return httpRequests.get(); }
+    long transferredBytes() { return transferredBytes.get(); }
+    long requestedBytes() { return requestedBytes.get(); }
+    long budgetUsedBytes() { return budgetUsedBytes.get(); }
+    void resetCounters() {
+        transferredBytes.set(0);
+        httpRequests.set(0);
+        requestedBytes.set(0);
     }
 }

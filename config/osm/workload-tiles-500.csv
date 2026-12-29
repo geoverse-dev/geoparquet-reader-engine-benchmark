@@ -1,0 +1,23 @@
+name,minx,miny,maxx,maxy,region,density,scale,theme
+buenos-aires-500m,-58.382728,-34.602246,-58.377272,-34.597754,Buenos Aires,dense,0.004492,
+buenos-aires-500m-buildings,-58.382728,-34.602246,-58.377272,-34.597754,Buenos Aires,dense,0.004492,buildings
+buenos-aires-500m-secondary_roads,-58.382728,-34.602246,-58.377272,-34.597754,Buenos Aires,dense,0.004492,secondary_roads
+zurich-500m,8.536684,47.367754,8.543316,47.372246,Zurich,dense,0.004492,
+zurich-500m-buildings,8.536684,47.367754,8.543316,47.372246,Zurich,dense,0.004492,buildings
+zurich-500m-schools,8.536684,47.367754,8.543316,47.372246,Zurich,dense,0.004492,schools
+london-500m,-0.133608,51.507754,-0.126392,51.512246,London,dense,0.004492,
+london-500m-buildings,-0.133608,51.507754,-0.126392,51.512246,London,dense,0.004492,buildings
+london-500m-administrative_boundaries,-0.133608,51.507754,-0.126392,51.512246,London,dense,0.004492,administrative_boundaries
+paris-500m,2.346586,48.857754,2.353414,48.862246,Paris,dense,0.004492,
+paris-500m-buildings,2.346586,48.857754,2.353414,48.862246,Paris,dense,0.004492,buildings
+paris-500m-railways,2.346586,48.857754,2.353414,48.862246,Paris,dense,0.004492,railways
+new-york-500m,-74.002963,40.707754,-73.997037,40.712246,New York,dense,0.004492,
+new-york-500m-buildings,-74.002963,40.707754,-73.997037,40.712246,New York,dense,0.004492,buildings
+tokyo-500m,139.687235,35.677754,139.692765,35.682246,Tokyo,dense,0.004492,
+tokyo-500m-buildings,139.687235,35.677754,139.692765,35.682246,Tokyo,dense,0.004492,buildings
+sydney-500m,151.207295,-33.872246,151.212705,-33.867754,Sydney,dense,0.004492,
+sydney-500m-hospitals,151.207295,-33.872246,151.212705,-33.867754,Sydney,dense,0.004492,hospitals
+tandil-500m,-59.132824,-37.322246,-59.127176,-37.317754,Tandil,urban,0.004492,
+tandil-500m-buildings,-59.132824,-37.322246,-59.127176,-37.317754,Tandil,urban,0.004492,buildings
+patagonia-500m,-69.503204,-45.502246,-69.496796,-45.497754,Patagonia,sparse,0.004492,
+patagonia-500m-forests,-69.503204,-45.502246,-69.496796,-45.497754,Patagonia,sparse,0.004492,forests

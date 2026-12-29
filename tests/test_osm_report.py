@@ -101,3 +101,73 @@ class OsmReportTest(unittest.TestCase):
             markdown = (run / "report.md").read_text()
             self.assertIn("coalesced-parallel-4", markdown)
             self.assertIn("Cache mode: `on`", markdown)
+
+    def test_report_exposes_upstream_cache_contamination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "status": "complete",
+                        "dataset": {"resolved_url": "fixture", "etag": '"v1"'},
+                        "limitations": [],
+                        "upstream_cache_fairness": {
+                            "control": "enabled",
+                            "clean": False,
+                            "measured_rows": 2,
+                            "contaminated_rows": 1,
+                            "contaminated_cold_first_pass_rows": 1,
+                            "unaccounted_rows": 0,
+                            "upstream_requests_total": 1,
+                            "upstream_bytes_total": 4096,
+                            "upstream_cache_hits_total": 1,
+                            "upstream_cache_misses_total": 1,
+                            "upstream_cache_waits_total": 0,
+                        },
+                    }
+                )
+            )
+            fields = [
+                "reader", "operation", "repetition", "run_warmups",
+                "total_ms", "server_http_requests", "server_requested_bytes",
+                "server_transferred_bytes", "server_upstream_requests",
+                "server_upstream_bytes", "server_upstream_cache_hits",
+                "server_upstream_cache_misses", "server_upstream_cache_waits",
+            ]
+            with (run / "trials.csv").open("w", newline="") as target:
+                writer = csv.DictWriter(target, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow({
+                    "reader": "parquetry", "operation": "features",
+                    "repetition": "0", "run_warmups": "0", "total_ms": "10",
+                    "server_http_requests": "1", "server_requested_bytes": "4096",
+                    "server_transferred_bytes": "4096",
+                    "server_upstream_requests": "1", "server_upstream_bytes": "4096",
+                    "server_upstream_cache_hits": "0",
+                    "server_upstream_cache_misses": "1",
+                    "server_upstream_cache_waits": "0",
+                })
+                writer.writerow({
+                    "reader": "parquetry", "operation": "features",
+                    "repetition": "1", "run_warmups": "0", "total_ms": "4",
+                    "server_http_requests": "1", "server_requested_bytes": "4096",
+                    "server_transferred_bytes": "4096",
+                    "server_upstream_requests": "0", "server_upstream_bytes": "0",
+                    "server_upstream_cache_hits": "1",
+                    "server_upstream_cache_misses": "0",
+                    "server_upstream_cache_waits": "0",
+                })
+            report(run)
+            with (run / "summary.csv").open(newline="") as handle:
+                summary = list(csv.DictReader(handle))
+            self.assertEqual(2, len(summary))
+            self.assertEqual("1", summary[0]["contaminated_samples"])
+            self.assertEqual("4096", summary[0]["mean_server_upstream_bytes"])
+            self.assertEqual("1", summary[0]["mean_server_upstream_cache_misses"])
+            self.assertEqual("0", summary[1]["contaminated_samples"])
+            markdown = (run / "report.md").read_text()
+            self.assertIn("Upstream bytes", markdown)
+            self.assertIn("Contaminated n", markdown)
+            self.assertIn("## Upstream-cache fairness", markdown)
+            self.assertIn("contaminated rows: 1", markdown)
+            self.assertIn("contaminated measured rows are not clean-cache", markdown)

@@ -108,9 +108,16 @@ RUN_DIR=results/osm/smoke-01 make osm-report
 ```
 
 `osm-smoke`, `osm-quick` y `osm-thematic` usan lecturas HTTP Range y nunca
-descargan el objeto completo. Como `planet-latest` cambia con el tiempo, cada
-corrida registra y verifica URL, tamaño, ETag, Last-Modified, hash del workload y
-estado del repositorio. Use un `RUN_DIR` nuevo para cada ejecución.
+descargan el objeto completo. Por defecto el orquestador envía los lectores a un
+proxy HTTP Range controlado en localhost que mide pedidos/bytes, reutiliza
+conexiones HTTPS persistentes y cachea bloques upstream (solo tráfico al origen;
+la metría del cliente no cambia), y puede aplicar límites genéricos de
+latencia/throughput; `CACHE_PROFILE=cache-off|cache-on|native-default`
+y `OSM_TRANSPORT=single-sequential|coalesced|coalesced-parallel-8` seleccionan
+perfiles explícitos y registrados. Ver [perfiles del benchmark OSM](docs/OSM_BENCHMARK_PROFILES.md).
+Como `planet-latest` cambia con el tiempo, cada corrida registra y verifica URL,
+tamaño, ETag, Last-Modified, hash del workload y estado del repositorio. Use un
+`RUN_DIR` nuevo para cada ejecución.
 
 ## Comandos
 
@@ -141,6 +148,7 @@ estado del repositorio. Use un `RUN_DIR` nuevo para cada ejecución.
 | `make osm-thematic` | Ejecutar filtros acotados sobre tags OSM | `RUN_DIR` |
 | `make osm-report` | Generar resúmenes Markdown/HTML y CSV de una corrida OSM | `RUN_DIR` |
 | `make osm-package` | Empaquetar una corrida OSM para revisión o archivo | `RUN_DIR.tar.gz` |
+| `make osm-matrix` | Matriz explícita y autorizada de perfiles/workloads controlados (`ALLOW_LARGE_RUN=1`; `MATRIX_JOBS=3` por defecto) | `RUN_DIR/` |
 
 El [inventario estático de la implementación](docs/OPENPLANETDATA_OSM_IMPLEMENTATION_AUDIT.md)
 documenta targets, contratos y brechas conocidas sin ejecutar el benchmark.

@@ -2,6 +2,9 @@
 
 [Leer en español](README.es.md)
 
+[29 December checkpoint](docs/CHECKPOINT-2026-12-29.md): controlled OSM
+implementation, evidence boundaries and preserved Overture results.
+
 A reproducible benchmark harness comparing **DuckDB/httpfs**, **Parquetry**, and **Apache parquet-java**, reading remote GeoParquet over S3-compatible object storage (Cloudflare R2 in the original experiments). Parquetry uses Tileverse Storage; parquet-java uses its conventional Hadoop S3A backend and defaults. No benchmark arm downloads the whole object locally. The repository evaluates the **underlying readers**, not GeoServer WMS/WFS or DataStore implementations.
 
 The original study uses Overture Maps **Argentina buildings** (~26.77 million records) in three layouts: `raw`, Hilbert/ZSTD GeoParquet 1.1, and Hilbert/ZSTD GeoParquet 2.0. The principal benchmark uses **150 BBOX queries** and compares DuckDB/httpfs defaults, Parquetry with Tileverse `CachingRangeReader`, and parquet-java with Hadoop S3A defaults. It measures latency, row counts, percentiles, and the range metrics each backend exposes; diagnostic runs examine first-read I/O, cache reuse, geographic jumps, and process memory.
@@ -73,9 +76,16 @@ RUN_DIR=results/osm/smoke-01 make osm-report
 ```
 
 `osm-smoke`, `osm-quick`, and `osm-thematic` use HTTP Range reads and never
-download the complete object. `planet-latest` changes over time, so every run
-records and verifies its URL, size, ETag, Last-Modified value, workload hash and
-repository state. Use a new `RUN_DIR` for every run.
+download the complete object. By default the orchestrator routes readers through
+a controlled localhost Range proxy that meters requests/bytes and can apply
+generic latency/throughput limits; the proxy reuses persistent upstream
+connections and caches upstream blocks (origin traffic only; client metering is
+unchanged). `CACHE_PROFILE=cache-off|cache-on|native-default`
+and `OSM_TRANSPORT=single-sequential|coalesced|coalesced-parallel-8` select
+explicit, recorded profiles. See [OSM benchmark profiles](docs/OSM_BENCHMARK_PROFILES.md).
+`planet-latest` changes over time, so every run records and verifies its URL,
+size, ETag, Last-Modified value, workload hash and repository state. Use a new
+`RUN_DIR` for every run.
 
 ## Commands
 
@@ -106,6 +116,7 @@ repository state. Use a new `RUN_DIR` for every run.
 | `make osm-thematic` | Run bounded OSM tag-filter workloads | `RUN_DIR` |
 | `make osm-report` | Generate Markdown/HTML and CSV summaries for an OSM run | `RUN_DIR` |
 | `make osm-package` | Package one OSM run for review or archival | `RUN_DIR.tar.gz` |
+| `make osm-matrix` | Explicit authorized controlled profile/workload matrix (`ALLOW_LARGE_RUN=1`; `MATRIX_JOBS=3` default) | `RUN_DIR/` |
 
 For an implementation-oriented inventory of targets, contracts and known gaps,
 see the [OSM static audit](docs/OPENPLANETDATA_OSM_IMPLEMENTATION_AUDIT.md).

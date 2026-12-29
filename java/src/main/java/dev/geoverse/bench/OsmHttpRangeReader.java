@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * The reader never accepts a non-206 response or a full-object body, always
  * validates Content-Range and body length, uses strong ETags with If-Match and
  * enforces a cumulative byte budget on the coalesced wire spans it requests.
+ * Query counter resets do not reset the cumulative budget.
  */
 final class OsmHttpRangeReader implements RangeReader {
     private final URI uri;

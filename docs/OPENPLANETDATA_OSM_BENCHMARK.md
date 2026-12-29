@@ -28,6 +28,14 @@ directories and manifests, offline Markdown/HTML reporting, bounded packaging,
 and a parquet-java `InputFile`/`SeekableInputStream` for objects larger than 2
 GiB. Offline tests cover ignored Range responses, truncation, validator changes,
 budget aborts, invalid bboxes, maps, large signed IDs, and Overture regressions.
+The Track A layer adds a controlled localhost HTTP Range server that meters all
+readers under the same request/byte accounting, explicit versioned cache
+profiles (`cache-off`, `cache-on`, `native-default`), explicit Parquetry
+transport profiles, per-row provenance fields, and a fresh-directory matrix
+runner (`scripts/run-osm-matrix.py`). See
+[OSM benchmark profiles](OSM_BENCHMARK_PROFILES.md) for the profile and reporting
+contract; canonical definitions live in `config/osm/profiles.json` and
+`config/osm/workloads.json`.
 
 All three readers are executable remotely: DuckDB/httpfs, Parquetry with a
 controlled Tileverse `RangeReader`, and parquet-java with a controlled
@@ -40,16 +48,18 @@ canonical-hash disagreement.
 
 Remaining compatibility gaps are explicit:
 
-- Cache/memory/concurrency/version targets expose the required safety interface,
-  but controlled cache counters, resource sampling, real concurrent execution,
-  and isolated version builds are not yet implemented. They fail or remain
-  sequential rather than emitting misleading metrics. `osm-versions` validates
-  the version matrix and exits nonzero with the gap stated.
+- Cache profiles and shared transport metering are implemented for the OSM
+  extension. Memory/concurrency/version targets still expose the required safety
+  interface without complete controlled resource sampling, real concurrent
+  execution, or isolated version builds. They fail or remain sequential rather
+  than emitting misleading metrics. `osm-versions` validates the version matrix
+  and exits nonzero with the gap stated.
 
-These gaps apply to the extended cache, memory, concurrency and version modes.
-They must be resolved before those modes are described as complete. The core
-spatial and thematic workloads are executable across the three readers, with
-DuckDB Arrow reported as an additional DuckDB materialization configuration.
+These remaining gaps apply to the extended memory, concurrency and version
+modes; they must be resolved before those modes are described as complete. The
+core spatial, thematic, jump, cache-probe, and 500 m/250 m tile workloads are
+executable across the three readers, with DuckDB Arrow reported as an additional
+DuckDB materialization configuration.
 
 ## Safe local commands
 
@@ -78,12 +88,39 @@ RUN_DIR=results/osm/my-suite make osm-suite
 
 The default reader set is `duckdb,parquetry,parquet-java`. Supported overrides are `OSM_URL`, `READERS`, `WORKLOAD`, `OPERATIONS`,
 `REPEATS`, `WARMUPS`, `THREADS`, `MEMORY`, `MAX_TRANSFER_GIB`, `QUERY_TIMEOUT`,
-`RUN_DIR`, `JAVA25_HOME`, `JAVA17_HOME`, and `ALLOW_LARGE_RUN`. The orchestrator prints the resolved plan and
-refuses to overwrite a non-empty run directory. Extended spatial, memory,
-concurrency, and version work requires `ALLOW_LARGE_RUN=1`. DuckDB/httpfs does
-not expose a reliable hard wire-byte counter here, so its transfer budget is
-recorded as estimated/not enforced and paired with a process timeout; it must
-not be reported as measured network traffic.
+`RUN_DIR`, `CACHE_PROFILE`, `OSM_TRANSPORT`, `CONTROLLED_SERVER`,
+`SERVER_LATENCY_MS`, `SERVER_MBPS`, `OSM_UPSTREAM_CACHE_DIR`,
+`OSM_UPSTREAM_CACHE_BYTES`, `JAVA25_HOME`, `JAVA17_HOME`, and
+`ALLOW_LARGE_RUN`. `QUERY_TIMEOUT` (default 1800 s) is enforced per query by each
+adapter, and trial rows are flushed as they complete; a timeout fails only the
+affected job while preserving partial rows for diagnosis. The orchestrator
+prints the resolved plan, records it in `plan.json`/`manifest.json`, and refuses
+to overwrite a non-empty run directory. Extended spatial, memory, concurrency,
+and version work requires `ALLOW_LARGE_RUN=1`.
+
+For remote URLs the default `CONTROLLED_SERVER=auto` starts a localhost HTTP
+Range proxy; for local files it serves a local snapshot. Every reader connects
+to that same localhost URL, so `server-metering.csv` records authoritative GET
+requests, requested/transferred/upstream bytes, upstream requests, upstream
+cache hits/misses/waits, and reconciliation against per-row engine counters.
+Adapters bracket each measured query using the server's `/__control/mark` and
+`/__control/accounting?mark=N` endpoints (outside the measured interval) and
+write those per-row `server_*` upstream fields; a row is upstream-cache clean
+only with zero origin requests, bytes, misses and coalesced waits. The
+proxy reuses persistent upstream HTTPS connections and keeps a bounded upstream
+block cache in memory or in `OSM_UPSTREAM_CACHE_DIR`; this changes origin
+traffic only, while every client request keeps the same requested/transferred
+accounting and 30 ms / 500 Mbps controlled-server semantics. `MAX_TRANSFER_GIB`
+is enforced cumulatively per reader run, including setup/footer traffic, by
+both Java adapters and the controlled server; Direct remote DuckDB without a
+controlled server has no hard budget enforcement and is recorded as a
+limitation. `CACHE_PROFILE` defaults explicitly to `native-default`
+(engine defaults; Parquetry bounded cache recorded); use `cache-off` or
+`cache-on` for the matched-profile arms, and `OSM_TRANSPORT` for Parquetry's
+generic `single-sequential`, `coalesced` or `coalesced-parallel-8` policy.
+Disabling the server with `--controlled-server off` records a limitation and is
+not used for hard network claims. Cold-first-pass (`repeat 0`) and warm repeats
+are reported separately.
 
 Parquetry cache behavior is explicit: `CACHE_BYTES` defaults to 2 GiB and
 `CACHE_MAX_READ_BYTES` to 512 MiB. The latter determines which individual reads
@@ -95,8 +132,70 @@ raising any transfer budget.
 `planet-latest` is mutable. Each run probes HEAD and a bounded Range before and
 after execution, records resolved URL, length, ETag, Last-Modified, UTC times,
 repository state, workload hash and runtime, and rejects changed validators.
-Multipart ETags are treated only as validators, never content hashes. Results
-from different snapshots must not be combined.
+Multipart ETags are treated only as validators, never content hashes. The
+matrix probes one pinned snapshot before launching jobs, writes it to
+`snapshot.json`, passes it to every job (which refuses to run or finish against
+changed validators), records snapshot identity per run and per validation
+comparison, and rejects cross-snapshot comparisons as `snapshot_mismatch`.
+Results from different snapshots must never be combined.
+
+## Authorized controlled matrix
+
+`make osm-matrix` runs the resolved profile matrix in a fresh `RUN_DIR`. It is
+deliberately gated: it requires `ALLOW_LARGE_RUN=1` and an explicit fresh
+directory, and it is not part of tests or `osm-suite`. Preview the resolved plan
+without executing with:
+
+```bash
+uv run --frozen python scripts/run-osm-matrix.py --out /tmp/osm-matrix-plan
+```
+
+Authorized execution (heavy, not run by default):
+
+```bash
+ALLOW_LARGE_RUN=1 RUN_DIR=/tmp/osm-controlled-matrix \
+  CACHE_PROFILES=cache-off,cache-on,native-default \
+  TRANSPORT_PROFILES=single-sequential,coalesced,coalesced-parallel-8 \
+  WORKLOADS_MATRIX=smoke,spatial,thematic,jumps,cache-probe,tiles-500,tiles-250 \
+  SERVER_LATENCY_MS=30 SERVER_MBPS=500 make osm-matrix
+```
+
+Each run child directory contains `trials.csv`, `server-metering.csv`,
+`summary.csv`, `windows.csv`, `validation.csv`, `manifest.json`, `plan.json`
+and `report.md`/`report.html`; per-job console logs are under `logs/`. The
+default matrix expands to 252 jobs over the seven workloads, including
+`tiles-500` and `tiles-250`. It executes three independent jobs at once
+by default (`MATRIX_JOBS=3`, each with its own controlled server/reader process
+and disjoint CPU affinity set when supported) to preserve per-job 30 ms / 500
+Mbps conditions while reducing wall time. Each job gets an explicit cumulative
+transfer budget (`MAX_TRANSFER_GIB=512` default) sized for planet-scale
+features windows, and all valid jobs must match the matrix-pinned snapshot. Jobs
+share a temporary upstream block cache (`UPSTREAM_CACHE_GIB=64` default, keyed
+by snapshot validators) that
+affects only origin fetches; set `UPSTREAM_CACHE_GIB=0` to disable it,
+`OSM_UPSTREAM_CACHE_DIR=/path` to reuse a persistent cache directory, or
+`MATRIX_JOBS=1` for strictly one job at a time.
+
+With the shared cache enabled, matrix normalization requires every pooled
+measured row to be upstream-cache clean (zero origin requests/bytes/misses or
+coalesced waits). Contaminated attempts are preserved under
+`attempts/cache-contaminated/<job>-attempt<N>/`, recorded in the matrix report
+and retried from fresh engine caches after cache warmup up to
+`OSM_CACHE_RETRIES=2`; persistent contamination fails the job/matrix. Matrix
+validation also rejects unequal origin-fetch conditions as
+`upstream_cache_mismatch`. Setting `UPSTREAM_CACHE_GIB=0` (or otherwise
+disabling the shared proxy cache) is an explicit documented exemption:
+`upstream_cache_policy.enforcement` is `not_enforced`, per-row contamination
+and `unclean_upstream_cache_comparisons` are still recorded and flagged, and no
+retry/fail occurs solely for unavoidable misses; such results are not clean
+origin-controlled comparisons. With a healthy cache and three
+concurrent jobs the full default matrix is expected to complete in roughly 4-6
+hours on the reference host; runtime depends on available space, origin speed
+and cache hit rate. The explicit environment assignments in the example are the
+same as the Makefile defaults, and matrices need enough free space under
+`TMPDIR` (or the configured cache directory) for the shared cache. Historical
+OSM result directories are never relabelled or mixed with controlled-server
+runs.
 
 ## Query semantics
 

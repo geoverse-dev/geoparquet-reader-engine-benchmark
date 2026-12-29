@@ -46,7 +46,21 @@ Range probes before and after execution and records the resolved identity in its
 manifest. Cache state, warmups, reader configuration and snapshot identity are
 part of the result and must accompany any latency claim. Overture and OSM results
 must not be combined into one ranking. Full details and commands are in
-[`OPENPLANETDATA_OSM_BENCHMARK.md`](OPENPLANETDATA_OSM_BENCHMARK.md).
+[`OPENPLANETDATA_OSM_BENCHMARK.md`](OPENPLANETDATA_OSM_BENCHMARK.md), with the
+profile and controlled-metering contract in
+[`OSM_BENCHMARK_PROFILES.md`](OSM_BENCHMARK_PROFILES.md).
+
+For OSM profile runs, all readers are served through one controlled localhost
+HTTP Range server that meters requests and bytes (and may apply generic latency
+or throughput controls); DuckDB, Parquetry and parquet-java results therefore
+share a common accounting boundary. Each result declares snapshot, reader
+version, `cache_profile` (`cache-off`, `cache-on`, `native-default`),
+`configuration_arm`, requested/effective transport, threads, memory,
+warmups/repeats and lifecycle. Cache-off/cache-on are distinct matched-profile
+arms; `native-default` is a configuration arm. Cold-first-pass and warm-repeat
+results are never mixed, and legacy runs remain in separate directories. A
+threshold or winner is not inferred from a single profile; the OSM matrix is
+only executed with explicit authorization into a fresh output directory.
 
 ## Main benchmark: `make bench`
 
