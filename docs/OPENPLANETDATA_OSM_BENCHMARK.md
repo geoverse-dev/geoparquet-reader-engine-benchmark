@@ -1,5 +1,7 @@
 # OpenPlanetData OSM reader benchmark
 
+[Leer en español](OPENPLANETDATA_OSM_BENCHMARK.es.md)
+
 This extension benchmarks geographically bounded reads of the public optimized
 OpenPlanetData OSM planet without S3 credentials or a full-planet download. It is
 a reader benchmark, not a GeoServer benchmark. The existing Overture commands,
@@ -190,7 +192,8 @@ and `unclean_upstream_cache_comparisons` are still recorded and flagged, and no
 retry/fail occurs solely for unavoidable misses; such results are not clean
 origin-controlled comparisons. With a healthy cache and three
 concurrent jobs the full default matrix is expected to complete in roughly 4-6
-hours on the reference host; runtime depends on available space, origin speed
+hours as an initial estimate on the reference host; the completed 27–28 December
+matrix actually took about 10 h 10 min. Runtime depends on available space, origin speed
 and cache hit rate. The explicit environment assignments in the example are the
 same as the Makefile defaults, and matrices need enough free space under
 `TMPDIR` (or the configured cache directory) for the shared cache. Historical

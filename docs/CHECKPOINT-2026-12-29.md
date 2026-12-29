@@ -1,5 +1,7 @@
 # Controlled OSM benchmark checkpoint — 29 December 2026
 
+[Leer en español](CHECKPOINT-2026-12-29.es.md)
+
 This implementation includes controlled HTTP Range metering, explicit
 reader/cache/transport profiles, snapshot pinning, separated cold and warm
 phases, tile workloads, matrix orchestration and reporting. Overture commands
