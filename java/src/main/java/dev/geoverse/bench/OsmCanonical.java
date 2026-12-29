@@ -43,7 +43,7 @@ final class OsmCanonical {
     }
 
     String identityHash() { return hash(identities); }
-    String contentHash() { return contents.isEmpty() ? "" : hash(contents); }
+    String contentHash() { return hash(contents); }
     private static String hash(List<byte[]> values) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256"); values.sort(Arrays::compareUnsigned);

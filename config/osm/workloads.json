@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "contract_version": "osm-bbox-v1",
+  "workloads": {
+    "smoke": {"file": "workload-smoke.csv", "purpose": "bounded correctness/regression"},
+    "spatial": {"file": "workload-spatial.csv", "purpose": "spatial width matrix"},
+    "thematic": {"file": "workload-thematic.csv", "purpose": "thematic residual filter"},
+    "jumps": {"file": "workload-jumps.csv", "purpose": "distant-region jumps and return probe"},
+    "cache-probe": {"file": "workload-cache-probe.csv", "purpose": "single-location cache probe"},
+    "tiles-500": {"file": "workload-tiles-500.csv", "purpose": "500 m ground-square tile queries, bbox-only and tag-filtered"},
+    "tiles-250": {"file": "workload-tiles-250.csv", "purpose": "250 m ground-square tile queries, bbox-only and tag-filtered"}
+  }
+}

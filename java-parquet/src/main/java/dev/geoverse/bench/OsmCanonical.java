@@ -21,7 +21,7 @@ final class OsmCanonical {
             contents.add(rb.toByteArray());
         } catch (java.io.IOException impossible) { throw new AssertionError(impossible); }
     }
-    String identityHash(){return hash(identities);} String contentHash(){return contents.isEmpty()?"":hash(contents);}
+    String identityHash(){return hash(identities);} String contentHash(){return hash(contents);}
     private static String hash(List<byte[]> values){try{var d=MessageDigest.getInstance("SHA-256");values.sort(Arrays::compareUnsigned);for(byte[] v:values){updateLong(d,v.length);d.update(v);}return HexFormat.of().formatHex(d.digest());}catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}}
     private static void text(DataOutputStream out,String value)throws java.io.IOException{nullable(out,value==null?null:value.getBytes(StandardCharsets.UTF_8));}
     private static void nullable(DataOutputStream out,byte[] value)throws java.io.IOException{out.writeByte(value==null?0:1);if(value!=null){out.writeLong(value.length);out.write(value);}}

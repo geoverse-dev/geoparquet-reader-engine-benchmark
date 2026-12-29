@@ -14,6 +14,8 @@ allowed = {
     "pruning.csv",
     "trials.csv",
     "validation.csv",
+    "server-metering.csv",
+    "windows.csv",
     "http_requests.csv",
     "resources.csv",
     "failures.csv",
