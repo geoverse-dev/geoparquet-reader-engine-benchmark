@@ -1,5 +1,7 @@
 # OSM benchmark profiles and controlled metering
 
+[Leer en español](OSM_BENCHMARK_PROFILES.es.md)
+
 This document is the A0/A6 specification for comparable OpenPlanetData OSM
 reader measurements. Profile schema version: **1**. It applies to the OSM
 extension (`osm-bbox-v1`); the historical Overture benchmarks keep their own
@@ -260,7 +262,8 @@ concurrent jobs receive disjoint CPU affinity sets when the host supports
 `taskset`/CPU sets. The shared cache only changes origin traffic, not
 client-metered requests/bytes. With a healthy cache and three jobs the full
 default matrix is expected to finish in several hours (roughly 4-6 hours on the
-reference host) instead of weeks; `MATRIX_JOBS=1` forces one job at a time and
+reference host as an initial estimate; the completed 27–28 December run took
+about 10 h 10 min); `MATRIX_JOBS=1` forces one job at a time and
 `UPSTREAM_CACHE_GIB=0` disables the shared upstream cache (the explicit
 cache-disabled exemption above). Use a fresh `RUN_DIR` and keep the machine
 awake for the full run; the temporary cache is removed when the matrix ends or

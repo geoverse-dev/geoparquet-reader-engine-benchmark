@@ -2,6 +2,10 @@
 
 [Read in English](README.md)
 
+[Cierre del 29 de diciembre](docs/CHECKPOINT-2026-12-29.es.md): estado del
+benchmark OSM controlado, límites de la evidencia y resultados históricos de
+Overture preservados.
+
 Este repositorio contiene un benchmark reproducible que compara **DuckDB/httpfs**,
 **Parquetry** y **Apache parquet-java** leyendo GeoParquet remoto desde almacenamiento
 de objetos compatible con S3 (Cloudflare R2 en los experimentos originales). Evalúa
@@ -33,7 +37,7 @@ Los estudios de Overture y OpenPlanetData responden preguntas distintas y sus
 tiempos no deben agregarse. Overture compara tres layouts de edificios de una
 región; OpenPlanetData evalúa lectores sobre un único snapshot OSM global, grande
 y mutable. Consulte la
-[guía del benchmark OpenPlanetData OSM](docs/OPENPLANETDATA_OSM_BENCHMARK.md).
+[guía del benchmark OpenPlanetData OSM](docs/OPENPLANETDATA_OSM_BENCHMARK.es.md).
 Los reportes históricos, paquetes sanitizados y el registro de ingeniería del
 productor, Parquetry y GeoServer Cloud se mantienen por separado en
 [openplanetdata-geoparquet-optimization](https://github.com/geoverse-dev/openplanetdata-geoparquet-optimization).
@@ -114,7 +118,7 @@ conexiones HTTPS persistentes y cachea bloques upstream (solo tráfico al origen
 la metría del cliente no cambia), y puede aplicar límites genéricos de
 latencia/throughput; `CACHE_PROFILE=cache-off|cache-on|native-default`
 y `OSM_TRANSPORT=single-sequential|coalesced|coalesced-parallel-8` seleccionan
-perfiles explícitos y registrados. Ver [perfiles del benchmark OSM](docs/OSM_BENCHMARK_PROFILES.md).
+perfiles explícitos y registrados. Ver [perfiles del benchmark OSM](docs/OSM_BENCHMARK_PROFILES.es.md).
 Como `planet-latest` cambia con el tiempo, cada corrida registra y verifica URL,
 tamaño, ETag, Last-Modified, hash del workload y estado del repositorio. Use un
 `RUN_DIR` nuevo para cada ejecución.
